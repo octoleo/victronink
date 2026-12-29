@@ -1,0 +1,174 @@
+-- Run with "texlua tests/board_test.lua" from the project root.
+-- This is a recording canvas, not a firmware or radio emulator. By default
+-- advances are estimated; an optional TSV of codepoint/em advances can refine
+-- the measurements and a second argument selects a frame to output as TSV.
+local base = (arg[0]:match("^(.*[/\\])") or "./").."../reader/"
+package.path = base.."?.lua;"..package.path
+local ink,board,demo = require("lib.ink"),require("lib.board"),dofile(base.."../tests/illustration.lua")
+local widths,selected = {},arg[2]
+if arg[1] then
+    for row in io.lines(arg[1]) do
+        local cp,em = row:match("^(%d+)\t(.+)$")
+        widths[tonumber(cp)] = assert(tonumber(em))
+    end
+end
+local function integer(value,lo,hi)
+    assert(math.type(value)=="integer" and value>=lo and value<=hi,
+           string.format("Expected integer within %d..%d, got %s",lo,hi,tostring(value)))
+    return value
+end
+local function advance(cp,px)
+    local em=widths[cp] or (cp>=0x3000 and 1 or cp==32 and .28 or .58)
+    return math.floor(px*em+.5)
+end
+local ctx = {
+    device={battery=function() return {percent=72} end,radios=function() return {wifi_connected=true} end},
+    clock={now=function() return {valid=true,hour=14,minute=32} end},
+    i18n={t=function(_,k) return k end,locale="en"},fonts={},input={pointer=true}
+}
+function ctx.fonts:size(px,sample)
+    integer(px,8,96)
+    assert(not sample or (#sample<=256 and utf8.len(sample)))
+    local f={px=px,line_height=px,ascent=math.floor(px*.87+.5)}
+    local digit=0
+    for cp=48,57 do digit=math.max(digit,advance(cp,px)) end
+    function f:measure(s,opts)
+        assert(#s<=8192 and utf8.len(s))
+        local w=0
+        for _,cp in utf8.codes(s) do
+            w=w+((opts.tabular and cp>=48 and cp<=57) and digit or advance(cp,self.px))
+        end
+        return w+(opts.bold and w>0 and 1 or 0)
+    end
+    return f
+end
+ctx.fonts.medium=ctx.fonts:size(21)
+ink.init(ctx)
+local g,frame,frames={},nil,0
+local function record(kind,...)
+    frame.count=frame.count+1
+    assert(frame.count<=1024,"Too many drawing commands")
+    if selected==frame.name then
+        io.write(kind)
+        for _,v in ipairs({...}) do io.write("\t",tostring(v)) end
+        io.write("\n")
+    end
+end
+local function check(x,y)
+    integer(x,0,479); integer(y,0,799)
+end
+local function style(kind,o,...)
+    local color=integer(o.color or 15,0,15)
+    local n=integer(o.line_width or 1,1,255)
+    record(kind,color,n,o.fill and 1 or 0,...)
+end
+function g:clear(c) record("clear",c or 0) end
+function g:line(x,y,r,b,o)
+    check(x,y); check(r,b); style("line",o,x,y,r,b)
+end
+function g:rect(x,y,w,h,o)
+    check(x,y); check(x+w-1,y+h-1); assert(w>0 and h>0)
+    style("rect",o,x,y,w,h,integer(o.radius or 0,0,255))
+end
+function g:circle(x,y,r,o)
+    integer(r,0,32767); check(x-r,y-r); check(x+r,y+r); style("circle",o,x,y,r)
+end
+function g:arc(x,y,r,s,e,o)
+    integer(r,0,32767); check(x-r,y-r); check(x+r,y+r)
+    assert(math.type(s)=="integer" and math.type(e)=="integer")
+    style("arc",o,x,y,r,s,e)
+end
+local function points(kind,pts,o)
+    assert(#pts%2==0 and #pts<257 and #pts>=(kind=="polygon" and 6 or 4))
+    for i=1,#pts,2 do check(pts[i],pts[i+1]) end
+    style(kind,o,table.unpack(pts))
+end
+function g:polyline(p,o) points("polyline",p,o) end
+function g:polygon(p,o) points("polygon",p,o) end
+function g:text(x,y,s,o)
+    local f=o.font
+    frame.bytes=frame.bytes+#s
+    assert(frame.bytes<=65536)
+    assert(o.valign=="middle" and o.tabular)
+    local w=f:measure(s,o)
+    local left=x-(o.align=="center" and w//2 or o.align=="right" and w or 0)
+    local top=y-f.line_height//2
+    check(left,top); check(left+w-1,top+f.line_height-1)
+    frame.labels[s]=true
+    record("text",o.color or 15,left,y,w,f.px,o.bold and 1 or 0,s)
+end
+function g:text_box(x,y,w,h,s,o)
+    check(x,y); check(x+w-1,y+h-1)
+    assert(o.wrap=="none" and o.overflow=="ellipsis")
+    if o.font:measure(s,o)>w then
+        while #s>0 and o.font:measure(s.."…",o)>w do s=s:sub(1,utf8.offset(s,-1)-1) end
+        s=s.."…"
+    end
+    local offset=o.align=="center" and w//2 or o.align=="right" and w or 0
+    self:text(x+offset,y+h//2,s,o)
+end
+local exported=false
+local function draw(name,data,focus,locked,age)
+    frame={name=name,count=0,labels={},bytes=0}
+    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus},locked)
+    frames=frames+1
+    if selected==name then exported=true end
+    for _,label in ipairs({"SOLAR","BATTERY","CONSUMPTION","GRID","TODAY","14:32","72%"}) do
+        assert(frame.labels[label],"Missing dashboard label "..label)
+    end
+    if locked then
+        assert(not frame.labels.Settings and not frame.labels.Details)
+    else
+        assert(frame.labels.Settings and frame.labels.Details)
+    end
+    if data==demo then
+        for _,label in ipairs({"8.40","86%","4.80","2.40","EXPORTING","42.6 kWh","17.8 kWh","1.2 kWh","18.4 kWh"}) do
+            assert(frame.labels[label],"Missing demo value "..label)
+        end
+    end
+    return frame
+end
+local initial=draw("board",demo)
+draw("locked",demo,1,true)
+for i=1,6 do draw("focus"..i,demo,i) end
+local live={source={kind="victron_mcp"},site={name=string.rep("Long site ",12)},states={},metrics={},today={}}
+local missing=draw("missing",live)
+assert(missing.labels["--"] and not missing.labels["No alarms"] and not missing.labels["0.00 kW"])
+for name,value in pairs({battery_soc_percent=100,grid_power_w=415,pv_power_w=0,ac_loads_w=6400}) do
+    live.metrics[name]={quality="available",value=value}
+end
+assert(draw("import",live,nil,false,225).labels.IMPORTING)
+live.metrics.grid_power_w.value=0
+assert(draw("zero",live,nil,false,0).labels.BALANCED)
+-- Representative states for each detail page and the settings list.
+local screens=require("lib.screens")
+local imported={source={kind="demo"},site=demo.site,today=demo.today,
+    states={battery_state="Discharging",system_state="ESS",has_alarm=false},metrics={}}
+for key,m in pairs(demo.metrics) do imported.metrics[key]=m end
+for key,value in pairs({pv_power_w=0,pv_ac_w=0,pv_dc_w=0,grid_power_w=1480,grid_current_a=6.4,
+                        battery_soc_percent=63,battery_power_w=-920,battery_voltage_v=51.7,battery_current_a=-17.8}) do
+    imported.metrics[key]={value=value,quality="available"}
+end
+local absent={source={kind="victron_mcp"},site=demo.site,states={},metrics={},today={}}
+assert(draw("importing",imported).labels.IMPORTING)
+assert(draw("unavailable",absent).labels["--"])
+for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absent}}) do
+    for i=0,6 do
+        local name=pair[1].."-"..i
+        frame={name=name,count=0,labels={},bytes=0}
+        local state={p={solar=10,grid=5,load=5,awake=i==6,url="",alias=""},d=pair[2],detail=i,link={}}
+        g:clear()
+        if i<5 then
+            screens.details(ctx,g,state)
+            assert(frame.labels["Dashboard"] and frame.labels[i==0 and "Details" or board.names[i]])
+        else
+            screens.settings(ctx,g,state)
+            assert(frame.labels["Back"] and frame.labels["Use as sleep screen"])
+            if state.p.awake then assert(frame.labels["On"]) end
+        end
+        frames=frames+1
+        if selected==name then exported=true end
+    end
+end
+if selected then assert(exported,"Unknown frame")
+else print(("Dashboard passed %d frames, %d demo commands, %d demo text bytes"):format(frames,initial.count,initial.bytes)) end

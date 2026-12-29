@@ -1,0 +1,189 @@
+local ink=require("lib.ink")
+local text,icon,rect,line=ink.text,ink.icon,ink.rect,ink.line
+local fmt,abs,round=string.format,math.abs,function(v) return math.floor(v+.5) end
+local B={}
+B.names={"SOLAR","BATTERY","GRID","CONSUMPTION"}
+B.icons={"sun","cell","grid","house"}
+B.boxes={{10,130,225,213},{245,130,225,213},{10,350,225,202},{245,350,225,202},{11,730,224,39},{245,730,224,39}}
+local function str(s) if type(s)=="string" and s~="" then return s end end
+local function number(n) if type(n)=="number" and n==n and abs(n)<1e12 then return n end end
+function B.val(d,key)
+    local m=d.metrics and d.metrics[key]
+    if type(m)=="table" and m.quality=="available" then return number(m.value) end
+end
+local function unit(n,pattern,suffix)
+    return n and fmt(pattern,n)..suffix or "--"
+end
+local function power(v,signed)
+    if not v then return "--" end
+    if v~=0 and abs(v)<1000 then return unit(v,signed and "%+.0f" or "%.0f"," W") end
+    return unit(v/1000,signed and "%+.2f" or "%.2f"," kW")
+end
+B.power=power
+function B.site(d,p)
+    return str(p.alias) or str(d.site.display_alias) or str(d.site.name) or "Victron VRM"
+end
+local function charger(d)
+    local s=str(d.states.battery_state)
+    if s then return s:sub(1,1):upper()..s:sub(2) end
+    return "--"
+end
+local function bar(g,x,y,v,limit)
+    if not v or not limit or limit<=0 then return end
+    local len=math.min(201,math.max(0,round(201*v/limit)))
+    rect(g,x,y,201,15,8,2)
+    if len>0 then rect(g,x,y,len,15,7,1,true) end
+end
+local function big(g,c,y,v,px)
+    if not v then text(g,c,y,200,"--",44,true); return end
+    local watts=abs(v)<1000 and v~=0
+    local u=watts and "W" or "kW"
+    local s=watts and fmt("%.0f",v) or fmt("%.2f",v/1000)
+    local _,uw=ink.font(u,26,44)
+    local _,vw=ink.font(s,px,195-uw,true)
+    local left=c-(vw+uw+7)//2
+    text(g,left,y,195-uw,s,px,true,"left")
+    text(g,left+vw+7,y+math.max(0,(px-26)//3),44,u,26,false,"left")
+end
+local function gauge(g,c,y,percent)
+    -- Xteink arcs run clockwise. End caps leave room for the signed power.
+    g:arc(c,y,79,169,371,{line_width=2})
+    g:arc(c,y,67,169,371,{line_width=2})
+    line(g,c-77,y+15,c-65,y+13,2); line(g,c+65,y+13,c+77,y+15,2)
+    if percent and percent>0 and percent<=100 then
+        g:arc(c,y,79,169,169+round(202*percent/100),{line_width=14})
+    end
+    text(g,c,y-13,122,unit(percent,"%.0f","%"),44,true)
+end
+local function header(ctx,g,d,a,T)
+    text(g,18,25,319,T("HOME ENERGY"),38,true,"left")
+    local b,r,t=ctx.device:battery(),ctx.device:radios(),ctx.clock:now()
+    icon(g,"wifi",365,23)
+    if not r.wifi_connected then line(g,351,9,378,36,2) end
+    rect(g,400,11,56,23,5,2); rect(g,456,16,4,13,1,1,true)
+    text(g,428,23,50,b.percent>=0 and b.percent.."%" or "--",17,true)
+    text(g,19,57,348,B.site(d,a.p),21,false,"left")
+    text(g,460,57,83,t.valid and fmt("%02d:%02d",t.hour,t.minute) or "--:--",21,false,"right")
+    line(g,13,78,467,78); line(g,13,118,467,118)
+    g:circle(30,98,7,{fill=true})
+    local sys=str(d.states.system_state)
+    local bs=charger(d)
+    local status = sys and (sys..(bs~="--" and " · "..T(bs) or "")) or T(bs=="--" and "Status unavailable" or bs)
+    text(g,47,98,274,status,21,true,"left")
+    local alarm=d.states.has_alarm
+    if alarm==false then icon(g,"check",351,98) end
+    text(g,459,98,alarm==false and 91 or 130,
+        alarm==false and T("No alarms") or alarm==true and T("Alarm") or T("Alarms --"),19,false,"right")
+end
+function B.stamp(ctx,a)
+    local d=a.d
+    local T=function(k) return ctx.i18n:t(k) end
+    if d.source.kind=="demo" then return T("Demo data").." · "..T("Refresh every 1 min") end
+    local age=a.age
+    local label=age and (age<60 and T("Just now") or fmt("%d ",age//60)..T("min ago")) or T("Time unknown")
+    local state=(a.err and T(a.err)) or (age and age>=180 and T("Delayed data")) or (a.cached and T("Saved data"))
+    if state then return state.." · "..label end
+    return T("Latest report").." · "..label.." · "..T("1 min refresh")
+end
+local function solar(g,a,V,T)
+    local v,dc,ac=V("pv_power_w"),V("pv_dc_w"),V("pv_ac_w")
+    big(g,122,218,v,62)
+    local cap=a.p.solar
+    if cap>0 and v then
+        bar(g,22,263,v,cap*1000)
+        text(g,23,292,68,"0",15,false,"left")
+        text(g,222,292,145,(v>cap*1000 and "> " or "")..fmt("%g kW",cap),15,false,"right")
+    else
+        text(g,122,276,204,cap==0 and T("Capacity unset") or T("Unavailable"),17)
+    end
+    local info=dc and ac and fmt("DC %.2f · AC %.2f kW",dc/1000,ac/1000) or T("Total PV power")
+    text(g,122,321,206,info,17)
+end
+local function battery(g,d,V,T)
+    gauge(g,357,251,V("battery_soc_percent"))
+    text(g,357,281,208,power(V("battery_power_w"),true),23,true)
+    text(g,357,303,204,T(charger(d)),17)
+    text(g,357,325,208,unit(V("battery_voltage_v"),"%.1f"," V").." · "..unit(V("battery_current_a"),"%+.1f"," A"),17)
+end
+local function grid(g,a,V,T)
+    local v=V("grid_power_w")
+    big(g,122,422,v and abs(v),50)
+    local dir=not v and "Unavailable" or v<0 and "EXPORTING" or v>0 and "IMPORTING" or "BALANCED"
+    if v and v~=0 then
+        local left=v<0 and 49 or 74
+        local right=123-left
+        local u=v<0 and 7 or -7
+        line(g,left,463,right,463,3); line(g,left,463,left+u,457,3); line(g,left,463,left+u,469,3)
+    end
+    text(g,v and v~=0 and 149 or 122,463,140,T(dir),19,true)
+    if not v then return end
+    rect(g,22,484,201,15,7,2)
+    line(g,122,480,122,503,2)
+    local w=math.min(100,round(abs(v)/(a.p.grid*1000)*100))
+    if w>0 then rect(g,122+(v<0 and -w or 0),484,w,15,2,1,true) end
+    text(g,23,513,84,T("Export"),15,false,"left")
+    text(g,222,513,84,T("Import"),15,false,"right")
+    local volts,amps,hz=V("grid_voltage_v"),V("grid_current_a"),V("grid_frequency_hz")
+    local info=(volts or amps or hz) and (unit(volts,"%.0f"," V").." · "..unit(amps,"%.1f"," A").." · "..unit(hz,"%.1f"," Hz"))
+        or fmt("±%g kW",a.p.grid)
+    text(g,122,534,209,info,17)
+end
+local function loads(g,a,V,T)
+    local v,limit=V("ac_loads_w"),a.p.load
+    big(g,357,422,v,50)
+    if v then
+        bar(g,257,458,v,limit*1000)
+        text(g,258,485,58,"0",15,false,"left")
+        text(g,456,485,135,(v>limit*1000 and "> " or "")..fmt("%g kW",limit),15,false,"right")
+    else
+        text(g,357,469,199,T("Unavailable"),17)
+    end
+    for i,k in ipairs({"ac_input_w","ac_output_w"}) do
+        local y=508+22*(i-1)
+        text(g,267,y,93,T(i==1 and "AC input" or "AC output"),17,false,"left")
+        text(g,454,y,92,power(V(k)),17,false,"right")
+    end
+end
+local function today(g,d,T)
+    local t=d.today or {}
+    line(g,13,564,467,564)
+    text(g,18,583,150,T("TODAY"),23,true,"left")
+    if str(t.updated_at) then
+        local tm=t.updated_at:match("T(%d%d:%d%d)")
+        if tm then text(g,462,583,265,T("Totals").." · "..tm.." UTC",15,false,"right") end
+    end
+    rect(g,11,598,458,119,10,2)
+    line(g,239,599,239,715,1); line(g,12,657,467,657,1)
+    local titles={"Solar","Consumed","From grid","To grid"}
+    for i,k in ipairs({"solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}) do
+        local x,y=30+229*((i-1)%2),613+59*((i-1)//2)
+        text(g,x,y,195,T(titles[i]),17,false,"left")
+        text(g,x,y+26,203,unit(number(t[k]),"%.1f"," kWh"),26,true,"left")
+    end
+end
+function B.draw(ctx,g,a,locked)
+    local d=a.d
+    local function V(k) return B.val(d,k) end
+    local function T(k) return ctx.i18n:t(k) end
+    local focus=not locked and a.focus
+    g:clear()
+    header(ctx,g,d,a,T)
+    for i=1,4 do
+        local b=B.boxes[i]
+        local x,y=b[1],b[2]
+        rect(g,x,y,b[3],b[4],10,focus==i and 4 or 2)
+        if focus==i then rect(g,x+5,y+5,b[3]-10,b[4]-10,6,1) end
+        icon(g,B.icons[i],x+31,y+27)
+        text(g,x+61,y+26,140,T(B.names[i]),i==4 and 19 or 23,true,"left")
+        if not locked then icon(g,"next",x+208,y+26) end
+    end
+    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T); today(g,d,T)
+    if locked then
+        text(g,240,750,445,T("Unlock to view details"),19,true)
+    else
+        ink.button(g,11,730,224,39,T("Details"),focus==5)
+        ink.button(g,245,730,224,39,T("Settings"),focus==6,true)
+    end
+    text(g,240,783,451,B.stamp(ctx,a),15)
+end
+return B

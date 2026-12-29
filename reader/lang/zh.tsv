@@ -1,0 +1,128 @@
+HOME ENERGY	家庭能源
+SOLAR	太阳能
+BATTERY	电池
+GRID	电网
+CONSUMPTION	用电
+TODAY	今日
+Charging	充电中
+Discharging	放电中
+Idle	空闲
+No alarms	无警报
+Alarm	警报
+Alarms --	警报未知
+Status unavailable	状态未知
+Demo data	演示数据
+Refresh every 1 min	每分钟刷新
+Just now	刚刚
+min ago	分钟前
+Time unknown	时间未知
+Delayed data	数据延迟
+Saved data	已存数据
+Latest report	最新数据
+1 min refresh	每分钟刷新
+Total PV power	光伏总功率
+Capacity unset	未设置容量
+Unavailable	暂无数据
+EXPORTING	向电网馈电
+IMPORTING	从电网取电
+BALANCED	平衡
+Export	馈电
+Import	取电
+AC input	交流输入
+AC output	交流输出
+Totals	总计
+Solar	太阳能
+Consumed	用电量
+From grid	从电网取电
+To grid	向电网馈电
+Unlock to view details	解锁以查看详情
+Details	详情
+Settings	设置
+Use as sleep screen	设为锁屏
+Keep dashboard awake	保持屏幕常亮
+Display name	显示名称
+Solar capacity	光伏容量
+Grid scale	电网量程
+AC load scale	交流负载量程
+Manage on phone	在手机上管理
+Connect VRM	连接 VRM
+Disconnect reader	断开阅读器
+Service address	服务地址
+On	已开启
+Off	已关闭
+Unset	未设置
+Automatic	自动
+Open	打开
+Review	查看
+Set up	设置
+Connecting...	正在连接
+Wi-Fi wakes use extra battery.	定时联网会增加耗电量。
+Books use their own static sleep cover.	阅读时使用静态锁屏封面。
+Back	返回
+Battery	电池
+Grid	电网
+AC loads	交流负载
+System	系统
+Inverter	逆变器
+DC solar	直流光伏
+AC solar	交流光伏
+Today	今日
+State of charge	电池电量
+State	状态
+Power	功率
+Voltage	电压
+Current	电流
+Frequency	频率
+Generator	发电机
+DC system	直流系统
+Positive imports, negative exports	正值表示取电，负值表示馈电
+Dashes indicate unavailable readings.	短横线表示数据不可用。
+Dashboard	概览
+Summary	摘要
+Scan with your phone	使用手机扫码
+Manage this reader	管理此阅读器
+Open the link once, then return here.	打开一次性链接，然后返回。
+Confirm the matching code on your phone.	请在手机上确认相同的配对码。
+Expires in	剩余时间
+Link expired	链接已过期
+Try again	重试
+Cancel	取消
+Read-only Victron dashboard	Victron 只读仪表板
+Unlock to connect	解锁以连接
+Waiting for readings	正在等待数据
+Remove this reader's access?	撤销此阅读器的访问权限？
+This clears the saved readings.	这将清除已存数据。
+Disconnect	断开连接
+Service HTTPS origin	服务 HTTPS 地址
+Enter an HTTPS origin without a path	请输入不含路径的 HTTPS 地址
+Enter 0.1 to 9999 kW	请输入 0.1 至 9999 千瓦
+Check reader storage	请检查阅读器存储
+Solar capacity (kW)	光伏容量（千瓦）
+Grid scale (kW)	电网量程（千瓦）
+AC load scale (kW)	交流负载量程（千瓦）
+Invalid service response	服务响应无效
+Reconnect Victron	重新连接 Victron
+Invalid HTTPS service	HTTPS 服务无效
+Cannot read storage	无法读取存储
+Pair this reader again	请重新配对阅读器
+Reader offline	阅读器离线
+Request timed out	请求超时
+Set the reader clock	请设置阅读器时间
+Cannot reach service	服务连接失败
+Service busy	服务繁忙
+Service unavailable	服务不可用
+No service configured	尚未设置服务
+Network unavailable	网络不可用
+Network busy	网络繁忙
+Saved readings	已存读数
+Cannot save readings	无法保存读数
+Timer unavailable	计时器不可用
+Connection denied	连接被拒绝
+Cannot create QR code	无法创建二维码
+Pairing will expire	配对即将过期
+Disconnect failed	断开连接失败
+Connect your installation	连接您的站点
+Scan the QR code with your phone	用手机扫描二维码
+Sign in with Victron	登录 Victron
+Choose your VRM installation	选择您的 VRM 站点
+Set the pairing service address to begin.	请先设置配对服务地址。

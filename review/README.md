@@ -1,0 +1,28 @@
+# victronink offline walkthrough
+
+Build a single HTML file with 25 navigable views. The generator runs the Lua drawing code through `tests/board_test.lua` with sample readings from `tests/illustration.lua`. It converts each frame to SVG, including the extra text passes for bold readings. The dashboard keeps its HOME ENERGY heading. No script, font download, server, VRM account or Studio session is needed to view the file.
+
+## Generate and check
+
+Install Python 3.12, TeX Live with `texlua`, and Inter Regular. Run these commands in the repository root using a Python virtual environment.
+
+```bash
+python3 -m pip install -r review/requirements.txt
+python3 review/build.py --output ../victronink-review.html
+python3 review/check.py ../victronink-review.html
+```
+
+The builder checks `--font`, then `VICTRONINK_FONT`, then Fontconfig for Inter. Pass a regular TTF with `--font` for repeatable font metrics across machines. The renderer approximates device typography. Keep generated files and fonts outside the source tree.
+
+Open the HTML file locally. Choose a power scenario, open any card, follow the detail screens or preview the sleep screen from Settings. The awake toggle switches between two recorded frames. No device settings or connections change.
+
+## Optional browser check
+
+With Playwright and a local Chromium installation, test navigation offline at desktop and phone widths.
+
+```bash
+python3 -m pip install playwright==1.62.0
+python3 review/check_browser.py ../victronink-review.html --chromium "$(command -v chromium)"
+```
+
+Omit `--chromium` to use Playwright's installed Chromium. The browser check exercises the walkthrough only. Check the actual reader and firmware separately.
