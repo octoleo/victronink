@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import parse_qs, urlsplit
@@ -84,6 +85,26 @@ class DirectReader(ReaderHost):
         self.power()
         self.daily()
 
+    def test_brand_assets_and_header(self):
+        manifest = json.loads((self.directory / "manifest.json").read_text())
+        self.assertEqual(manifest["app_id"], "victronink")
+        self.assertEqual(manifest["display_name"], "Victronink")
+        self.assertEqual(set(manifest["display_names"].values()), {"Victronink"})
+        for key, size in [(manifest["app_icon_s"], (88, 88)), (manifest["app_icon_l"], (200, 150)),
+                          ("brand_header", (304, 36))]:
+            data = (self.directory / "assets" / (key + ".png")).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">IIBBBBB", data[16:29]), (*size, 1, 0, 0, 0, 0))
+        self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 30})
+        self.paired()
+        for options in ({}, {"lock": True, "net": False}, {"locale": "zh", "touch": False}):
+            self.start(**options)
+            self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 6})
+            self.assertNotIn("HOME ENERGY", self.labels)
+        self.vm.execute('ctx.package.image=function() return nil,"out_of_memory" end; require("lib.ink").init(ctx)')
+        self.draw()
+        self.expects("Victronink")
+
     def configure(self, value=TOKEN, **options):
         """Run a disposable copy with the declared Studio string substitution."""
         root = ROOT / "reader"
@@ -93,7 +114,7 @@ class DirectReader(ReaderHost):
         self.assertEqual(field["key"], "VRM_TOKEN")
         self.assertEqual(field["label"], "VRM access token")
         self.assertEqual(field["type"], "secret")
-        self.assertIs(field["required"], True)
+        self.assertIs(field["required"], False)
         self.assertNotIn("default", field)
         self.assertEqual(injection["key"], field["key"])
         marker = injection["marker"]
@@ -108,6 +129,16 @@ class DirectReader(ReaderHost):
         self.start(**options)
         self.assertIsNone(self.g.prompt)
         self.assertNotIn(TOKEN, str(self.labels))
+
+    def test_blank_studio_field_preserves_manually_connected_reader(self):
+        self.paired()
+        auth = self.files[AUTH]
+        self.configure("")
+        self.expects("Home", "8.40", "42.6 kWh")
+        self.assertEqual(self.files[AUTH], auth)
+        self.assertIsNone(self.g.job)
+        self.g.advance(60)
+        self.power(timestamp=EPOCH+60)
 
     def test_configured_autostart_resume_and_lock(self):
         self.configure("  " + TOKEN + "  ")
@@ -279,7 +310,8 @@ class DirectReader(ReaderHost):
         self.tap(85, 749)
         self.expects("2024-02-29 12:34:56 UTC")
         self.start(locale="zh")
-        self.expects("家庭能源", "今日")
+        self.assertIsNotNone(self.g.images.brand_header)
+        self.expects("今日")
 
     def test_multiple_sites_classic_pages_and_cancel(self):
         self.start(touch=False)

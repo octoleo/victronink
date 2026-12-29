@@ -22,6 +22,10 @@ local function advance(cp,px)
     return math.floor(px*em+.5)
 end
 local ctx = {
+    package={image=function(_,key)
+        assert(key=="brand_header")
+        return {key=key,width=304,height=36}
+    end},
     device={battery=function() return {percent=72} end,radios=function() return {wifi_connected=true} end},
     clock={now=function() return {valid=true,hour=14,minute=32} end},
     i18n={t=function(_,k) return k end,locale="en"},fonts={},input={pointer=true}
@@ -63,6 +67,12 @@ local function style(kind,o,...)
     record(kind,color,n,o.fill and 1 or 0,...)
 end
 function g:clear(c) record("clear",c or 0) end
+function g:image(image,x,y)
+    check(x,y); check(x+image.width-1,y+image.height-1)
+    assert(image.key=="brand_header" and not frame.header)
+    frame.header={x=x,y=y,right=x+image.width,bottom=y+image.height}
+    record("image",image.key,x,y,image.width,image.height)
+end
 function g:line(x,y,r,b,o)
     check(x,y); check(r,b); style("line",o,x,y,r,b)
 end
@@ -111,6 +121,8 @@ local exported=false
 local function draw(name,data,focus,locked,age)
     frame={name=name,count=0,labels={},bytes=0}
     board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus},locked)
+    assert(frame.header and frame.header.x==16 and frame.header.y==6)
+    assert(frame.header.right<=340 and frame.header.bottom<=45,"Header overlaps status or site name")
     frames=frames+1
     if selected==name then exported=true end
     for _,label in ipairs({"SOLAR","BATTERY","CONSUMPTION","GRID","TODAY","14:32","72%"}) do

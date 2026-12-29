@@ -96,8 +96,7 @@ function S.sites(ctx,g,a)
 end
 function S.connect(ctx,g,a)
     local T,l=tr(ctx),a.link
-    I.icon(g,"sun",48,48)
-    text(g,82,48,383,"victronink",44,true,"left")
+    I.brand(g,16,48)
     line(g,16,96,464,96)
     if ctx.lock then
         text(g,240,374,442,T(l.connected and "Waiting for readings" or "Unlock to connect"),23,true)

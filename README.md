@@ -1,15 +1,19 @@
-# victronink
+# Victronink
 
 A read-only [Victron VRM](https://vrm.victronenergy.com/) dashboard for Xteink X4 Classic and X4 Pro. The 480 × 800 e-ink screen shows solar production, battery charge, grid flow, consumption and today's energy totals. Each card opens a detail view.
 
 **The default app in [reader](reader) talks directly to Victron over HTTPS.** Version 0.2.0 needs a VRM personal access token and Wi-Fi. There is no companion service to host. The source includes no credentials or sample installation.
 
+[Dashboard preview with sample readings](art/dashboard.png) · [Launcher icon](reader/assets/app_icon_s.png)
+
+The header and both launcher sizes use [one vector drawing](art/energy.svg). Run `./art/export.sh` with Inkscape 1.4 to rebuild the three monochrome PNGs. The system adds the rounded launcher frame. The project retains its original `victronink` app ID.
+
 ## First connection
 
 1. On a trusted device, create a dedicated [VRM personal access token](https://vrm.victronenergy.com/access-tokens). Limit its permissions to the access you need.
-2. In the Studio preview, choose **Run** if **Configure before running** is closed. Paste just the token into **VRM access token** and choose **Save and run**. Leave out the word `Token`. Never enter your VRM password.
+2. Studio's **VRM access token** field is optional. Leave it empty to use an existing reader login or the reader keyboard. When the field accepts input, you can supply the personal token alone and choose **Save and run**. Never enter your VRM password.
 3. A single installation opens automatically. For multiple installations, select by name and VRM ID. Use **Settings → Change installation** to switch later.
-4. To replace a rejected token, open **Run** again and update the field. Studio asks for a value separately when installing on a reader. To change it on an installed reader, reinstall with the new value.
+4. If Studio clears the field as you type, its configuration dialog has not saved the value. Close the dialog and run the preview from the plugin. The reader only remembers a manually entered token after successful verification and site selection. A value configured for a preview is separate from one supplied during installation.
 
 ### Where the token goes
 

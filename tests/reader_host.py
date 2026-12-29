@@ -33,6 +33,7 @@ class ReaderHost(unittest.TestCase):
         g.read = self.files.get
         g.write = self.files.__setitem__
         g.remove = lambda k: self.files.pop(k, None)
+        g.has_asset = lambda key: (self.directory / "assets" / (key + ".png")).is_file()
         g.sha256 = lambda s: hashlib.sha256(s.encode()).digest()
         g.null = object()
 

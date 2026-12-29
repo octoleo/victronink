@@ -1,4 +1,5 @@
 """Export a recording of the Lua board for geometry review, using Inter as a font proxy."""
+from base64 import b64encode
 import os
 import shutil
 import math
@@ -143,6 +144,13 @@ class Canvas:
         ops=record(frame)
         for op,*args in ops:
             if op=="clear":self.svg.append(f'<rect width="480" height="800" fill="{rgb(args[0])}"/>')
+            elif op=="image":
+                key,x,y,w,h=args
+                assert key=="brand_header"
+                png=test.parents[1]/"reader"/"assets"/"brand_header.png"
+                data=b64encode(png.read_bytes()).decode("ascii")
+                self.svg.append(f'<image x="{x}" y="{y}" width="{w}" height="{h}" '
+                                f'href="data:image/png;base64,{data}"><title>Victronink</title></image>')
             elif op=="text":self.text(*args)
             else:self.shape(op,*args)
         self.svg.append("</svg>")

@@ -61,7 +61,7 @@ def make_frame(scene,page):
     return f'''<section id="{key}" class="frame" tabindex="-1" aria-label="{title} view">
   <aside>
     <div class="eyebrow"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg> Xteink X4 &nbsp; / &nbsp; Design review</div>
-    <h1>victronink</h1>
+    <h1>Victronink</h1>
     <p class="lead">Offline walkthrough with illustrative readings. Nothing connects to VRM or changes your reader.</p>
     <nav aria-label="Choose a dashboard view">{nav}</nav>
     <div class="explain"><h2>{title}</h2><p>{note}</p><p class="action">{action}</p></div>
@@ -73,8 +73,8 @@ def make_frame(scene,page):
 HEADER='''<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>victronink | Offline Xteink X4 design review</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Victronink | Offline Xteink X4 design review</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--ink:#192923;--sub:#52635b;--accent:#175645;--soft:#e4eee6;--line:#ced8cf}
@@ -132,7 +132,8 @@ def main():
     ids=re.findall(r' id="([^"]+)"',html)
     links=re.findall(r' href="([^"]+)"',html)
     assert len(ids)==len(set(ids))
-    assert all(link.startswith('#') and link[1:] in ids for link in links)
+    assert all(link.startswith('data:image/png;base64,') or
+               (link.startswith('#') and link[1:] in ids) for link in links)
     destination.write_text(html,encoding="utf-8")
     count=html.count('class="hot"')
     print(f"{destination.name} contains {len(pages)} frames and {count} hotspots ({destination.stat().st_size:,} bytes)")

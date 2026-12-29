@@ -2,6 +2,10 @@
 package.path=reader.."/?.lua;"..package.path
 local tasks, ms = {},0
 ctx={
+    package={image=function(_,key)
+        if has_asset(key) then return {key=key} end
+        return nil,"not_found"
+    end},
     hash={sha256=function(_,s) return sha256(s) end},
     hex={encode=function(_,s)
         return (s:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
@@ -46,13 +50,16 @@ function advance(seconds)
     end
     error("Timer loop")
 end
-local canvas=setmetatable({text=function(_,x,y,s) table.insert(labels,s) end,
+local canvas=setmetatable({image=function(_,img,x,y)
+        if img.key then images[img.key]={x=x,y=y} end
+    end,
+    text=function(_,x,y,s) table.insert(labels,s) end,
     text_box=function(_,x,y,w,h,s) table.insert(labels,s) end},
     {__index=function(_,k)
         assert(({rect=1,line=1,polyline=1,circle=1,arc=1,clear=1,image=1})[k],k)
         return function() end
     end})
-function frame() labels={}; on_draw(ctx,canvas) end
+function frame() labels={}; images={}; on_draw(ctx,canvas) end
 function tap(x,y) return on_input(ctx,{type="pointer",gesture="tap",phase="up",x=x,y=y}) end
 function key(k)
     local a=on_input(ctx,{type="key",key=k,phase="down"})

@@ -118,7 +118,8 @@ class ReaderTest(ReaderHost):
         self.assertNotIn("8.40",self.labels)
 
     def test_clean_reader_and_unpaired_lock(self):
-        self.expects("victronink", "Connect VRM", "Set the pairing service address")
+        self.assertIsNotNone(self.g.images.brand_header)
+        self.expects("Connect VRM", "Set the pairing service address")
         self.assertNotIn("Demo data", self.labels)
         self.start(lock=True)
         self.expects("Unlock to connect")
@@ -222,7 +223,8 @@ class ReaderTest(ReaderHost):
         self.key("back"); self.expects("Garden")
         self.assertFalse(self.key("back"))
         self.start(locale="zh")
-        self.expects("家庭能源","今日","Garden")
+        self.assertIsNotNone(self.g.images.brand_header)
+        self.expects("今日","Garden")
         self.assertGreater(self.g.awake,0)
 
     def test_invalid_service_and_cancellation(self):

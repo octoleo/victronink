@@ -28,12 +28,13 @@ def _assemble(origin: str, out: Path) -> None:
     if source.count(key) != 1:
         raise ValueError("Expected an unconfigured development reader.")
     out.mkdir(parents=True, exist_ok=False)
-    # Only the renderer and icon are shared. Never ship direct API or local
+    # Only the renderer and artwork are shared. Never ship direct API or local
     # credential handling modules in a service-paired build.
     for src, paths in (
         (pilot, ("manifest.json", "index.lua", "lock.lua", "lang/en.tsv",
                  "lang/zh.tsv", "lib/screens.lua", "lib/link.lua")),
-        (reader, ("assets/app_icon_s.png", "lib/ink.lua", "lib/board.lua")),
+        (reader, ("assets/app_icon_s.png", "assets/victronink_l.png",
+                  "assets/brand_header.png", "lib/ink.lua", "lib/board.lua")),
     ):
         for path in paths:
             dest = out / path

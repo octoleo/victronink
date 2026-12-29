@@ -56,7 +56,7 @@ local function gauge(g,c,y,percent)
     text(g,c,y-13,122,unit(percent,"%.0f","%"),44,true)
 end
 local function header(ctx,g,d,a,T)
-    text(g,18,25,319,T("HOME ENERGY"),38,true,"left")
+    ink.brand(g,16,24)
     local b,r,t=ctx.device:battery(),ctx.device:radios(),ctx.clock:now()
     icon(g,"wifi",365,23)
     if not r.wifi_connected then line(g,351,9,378,36,2) end
