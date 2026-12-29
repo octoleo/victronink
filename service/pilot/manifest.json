@@ -1,0 +1,13 @@
+{
+  "app_id": "victronink-pilot",
+  "api": "2.42",
+  "version": "0.1.0",
+  "display_name": "victronink Pilot",
+  "display_names": {"en":"victronink Pilot","zh":"victronink Pilot"},
+  "description": "Read-only Victron energy dashboard. Optional one-minute Wi-Fi updates while locked use extra battery.",
+  "display": {"orientation":"portrait"},
+  "app_icon_s": "app_icon_s",
+  "entry": "index.lua",
+  "permissions": ["net"],
+  "lockscreen": {"entry":"lock.lua","interval_sec":60,"net":true,"net_interval_sec":60}
+}

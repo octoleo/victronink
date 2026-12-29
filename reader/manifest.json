@@ -1,7 +1,7 @@
 {
   "app_id": "victronink",
   "api": "2.42",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "display_name": "victronink",
   "display_names": {"en":"victronink","zh":"victronink"},
   "description": "Read-only Victron energy dashboard. Optional one-minute Wi-Fi updates while locked use extra battery.",

@@ -1,19 +1,24 @@
 # victronink validation
 
-The following checks ran on 29 December 2026. The test fixtures are synthetic and outside the reader package.
+## Direct reader 0.2.0
 
-| Area | Result |
+Checked 29 December 2026. The automated tests exercise the app's Lua 5.5 entry points and modules with controlled clocks, network callbacks, storage, inputs and display operations. All account, installation and power values in the tests are synthetic.
+
+| Check | Result |
 | --- | --- |
-| InkApp Studio | XTApp Studio MCP 0.1.30 synchronized the 10 source files and small icon without warnings. Verified the connection page and Settings on X4 Classic with Down, OK and Back, and on X4 Pro with touch and Back. The earlier visual review also covered a dashboard card and its detail view. |
-| Service | 52 tests passed with SQLite and temporary PostgreSQL. Checks include reader isolation, retry limits, registration, grants, refresh, expiry and revocation. The SDK uses test transports for these checks. |
-| Reader and phone | Five tests run the Lua 5.5 scripts against FastAPI in process. A pinned reader requests a QR code, follows the authorization redirect, checks the callback, selects a site and displays readings. The tests mock external Victron responses. Other checks cover unpaired startup, cancellation, persistence, cached sleep, switching sites and disconnecting. |
-| Layout | The recording canvas checks coordinates and command limits across 34 dashboard, detail, settings and lock frames. Font measurements are approximate. |
-| Recovery | The Lua link tests exercise delayed retries, cancellation, offline data, invalid responses, storage failures and revocation. |
-| Data mapping | A separate authorized read-only sample populated seven numeric measurements and four daily energy fields. The repository contains no customer data. |
+| Direct reader | 20 tests passed, covering masked entry, header-only authentication, single and multiple sites, both input modes, offline data, clock rollover, sign-out, permission loss, storage failures, truncated replies and rate limits. |
+| Data mapping | Lua assertions passed for aggregate versus phase values, charge and export signs, partial data, real zero versus unavailable, alarm precedence, timestamps and daily energy. Includes leap day and known midnight through 23-hour and 25-hour days. |
+| Layout | 42 recording-canvas frames passed bounds and command checks. Font measurements are approximate. |
+| Packaging | The international Studio MCP 0.1.30 local snapshot collected 11 source files and the icon without warnings. Both manifests passed its bundled JSON schema. English and Chinese keys match. |
+| Offline walkthrough | 25 frames, 87 on-screen links and 100 scene links passed. Chromium completed 16 transitions each at desktop and mobile widths. |
+| Optional hosted pilot | 52 service tests passed with SQLite and temporary PostgreSQL. Five tests passed with the original Lua pairing flow and FastAPI. Separate Lua retry, cache and revocation assertions passed. |
 
-## Before a live pilot
+Run `python test.py --reader` for the direct app or follow [the full test instructions](README.md#studio-and-tests) for both builds. The [walkthrough checks](review/README.md) run separately.
 
-- Deploy the service, check its health endpoint, complete the OAuth registration and test consent, refresh and revocation with a real account. Confirm rate limits and the supported polling interval with Victron.
-- Check the live QR handoff, application network permissions, TLS, local storage and foreground refresh on both physical models.
-- Test battery use, Wi-Fi interruption, font fit, sleep timing, restarts and the built-in book cover exception.
-- Build the container image, verify the reverse proxy and perform a database restore drill. Confirm the final app identity before store submission.
+## External checks and limits
+
+- Reviewed the [VRM API](https://vrm-api-docs.victronenergy.com/) schemas for users, installation summaries and stats. A credential-free GET to `/v2/users/me` returned HTTP 401. That response was processed by the reader harness and left no credential on disk. Authenticated REST calls are simulated. No real personal token was used.
+- A real installation may report only a subset of the extended measurements. The reader understands VRM's aggregate power values and supported per-phase codes. It leaves unavailable readings blank. The latest report time describes the installation as a whole.
+- Daily totals use the installation's current UTC offset. If the reader already knows today's midnight, it preserves that start through a daylight-saving transition. A first connection after a transition can use an incorrect start on that day. Without a valid clock or offset, totals stay unavailable.
+- The XTApp host limits responses to 128 KiB. An oversized account list or installation response produces an error. There is no unbounded retry loop.
+- Before release, test a real token and compare power, daily totals and timestamps against VRM on a physical X4 Classic and Pro. Check network permissions, HTTPS, font fit, Wi-Fi interruption, storage, sleep wake-up and battery life. Simulated callbacks and offline screenshots cannot establish firmware behavior.

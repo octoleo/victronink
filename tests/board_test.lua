@@ -170,5 +170,26 @@ for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absen
         if selected==name then exported=true end
     end
 end
+-- Setup, account changes and the lock fallback use the same recording canvas.
+local sites={}
+for i=1,8 do sites[i]={id=100000000+i,name=string.rep("Long installation ",3)} end
+for _,case in ipairs({
+    {"connect","Enter VRM token",{}},
+    {"connect","Try again",{connected=true,err="VRM unavailable"}},
+    {"connect","Connecting...",{busy=true}},
+    {"connect","Unlock to connect",{},true},
+    {"disconnect","Disconnect",{connected=true}},
+    {"sites","Next",{sites=sites}},
+    {"sites","100000008",{sites=sites},false,8},
+    {"settings","Change installation",{connected=true}}
+}) do
+    frame={name="setup-"..frames,count=0,labels={},bytes=0}
+    ctx.lock=case[4] and {net=false} or nil
+    local state={link=case[3],start=case[5] or 1,focus=1,p={solar=0,grid=5,load=5,alias=""}}
+    screens[case[1]](ctx,g,state)
+    assert(frame.labels[case[2]],"Missing setup label "..case[2])
+    frames=frames+1
+    if selected==frame.name then exported=true end
+end
 if selected then assert(exported,"Unknown frame")
 else print(("Dashboard passed %d frames, %d demo commands, %d demo text bytes"):format(frames,initial.count,initial.bytes)) end

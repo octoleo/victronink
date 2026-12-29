@@ -1,355 +1,264 @@
--- The reader stores one service-scoped credential. It never sees a Victron token.
--- All networking stays outside on_draw. Only the foreground pairing flow uses timers.
-local L = {}
-L.__index = L
-local STORE = "connection-v1.json"
-local BAD = "Invalid service response"
-local RECONNECT = "Reconnect Victron"
-
+-- A single HTTPS origin, one request at a time, no token in URLs or cache.
+local V,P=require("lib.vrm"),require("lib.prefs")
+local L={}
+L.__index=L
+local ROOT="https://vrmapi.victronenergy.com/v2"
+local AUTH,CACHE="vrm-auth.json","vrm-readings.json"
+local BAD,STORAGE="Invalid VRM response","Check reader storage"
+local DENIED="VRM access denied"
 local function epoch(ctx)
-    local t = ctx.clock:now()
+    local t=ctx.clock:now()
     if t.valid then return t.epoch_sec end
 end
-
-local function elapsed(ctx, start)
-    return ((ctx.clock:millis() - start) & 0x7fffffff) // 1000
+local function token(s)
+    return type(s)=="string" and #s>0 and #s<=256 and s:match("^[!-~]+$") and not s:find("://",1,true)
 end
-
-local function text(v)
-    return type(v) == "string" and v ~= ""
+local function object(ctx,v) return type(v)=="table" and v~=ctx.json.null end
+local function write(ctx,key,t)
+    local raw=ctx.json:encode(t)
+    return raw and ctx.storage:write(key,raw)
 end
-
-local function token(v)
-    return text(v) and #v <= 256 and v:match("^[%w_%-]+$") ~= nil
-end
-
-local function finite(v)
-    return type(v) == "number" and v > -math.huge and v < math.huge
-end
-
-local function object(ctx, v)
-    return type(v) == "table" and v ~= ctx.json.null
-end
-
-local function valid(ctx, s)
-    if not object(ctx,s) or s.schema_version ~= 1
-        or not text(s.binding_revision) or not text(s.data_revision)
-        or not object(ctx,s.site) or not text(s.site.id) or not text(s.site.name)
-        or not object(ctx,s.source) or not text(s.source.kind) or not object(ctx,s.metrics)
-        or not object(ctx,s.states) or not object(ctx,s.today)
-        or not finite(s.refresh_after_seconds) or s.refresh_after_seconds < 1 then
-        return false
+local function valid(ctx,d,binding)
+    if not object(ctx,d) or d.binding_revision~=binding or not object(ctx,d.source)
+       or d.source.kind~="vrm" or not object(ctx,d.site) or not object(ctx,d.states)
+       or not object(ctx,d.metrics) or not object(ctx,d.today) then return false end
+    if d.source.timestamp and not V.id(d.source.timestamp) then return false end
+    if d.site.solar_kw and type(d.site.solar_kw)~="number" then return false end
+    for _,v in pairs(d.metrics) do
+        if not object(ctx,v) or type(v.value)~="number" then return false end
     end
-    for _,metric in pairs(s.metrics) do
-        if not object(ctx,metric) or not text(metric.unit) or not text(metric.quality)
-            or (metric.value ~= ctx.json.null and not finite(metric.value)) then return false end
-    end
-    for _,k in ipairs({"solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}) do
-        local v = s.today[k]
-        if v ~= nil and v ~= ctx.json.null and not finite(v) then return false end
+    for _,k in ipairs({"day","offset","fetched","solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}) do
+        if d.today[k]~=nil and type(d.today[k])~="number" then return false end
     end
     return true
 end
 
--- Atomic private-file replacement keeps the previous frame and binding together
--- on power loss. Do not put a reader credential in the host's automatic state.
-local function save(ctx, link)
-    local raw = ctx.json:encode({
-        base=link.base, token=link.token, snapshot=link.snapshot, seen=link.seen,
-        last=link.last, delay=link.delay, err=link.err
-    })
-    return raw and ctx.storage:write(STORE,raw)
-end
-
-function L.open(ctx, base)
-    base = type(base) == "string" and base:gsub("/+$","") or ""
-    local link = setmetatable({base=base, connected=false, busy=false}, L)
-    if base == "" then return link end
-    if #base > 512 or not (base:match("^https://[%w%.%-]+$") or base:match("^https://[%w%.%-]+:%d+$")) then
-        link.base,link.err = "", "Invalid HTTPS service"
-        return link
-    end
-    local raw, reason = ctx.storage:read(STORE)
+function L.open(ctx)
+    local l=setmetatable({connected=false,busy=false},L)
+    local raw,reason=ctx.storage:read(AUTH)
     if not raw then
-        if reason ~= "not_found" then link.err = "Cannot read storage" end
-        return link
+        if reason~="not_found" then l.err=STORAGE end
+        return l
     end
-    local state = ctx.json:decode(raw)
-    if not object(ctx,state) or state.base ~= base or not token(state.token) then
-        link.err = "Pair this reader again"
-        return link
+    local auth=ctx.json:decode(raw)
+    if not object(ctx,auth) or not token(auth.key) or not V.id(auth.user) or not V.id(auth.site) then
+        l.err="Reconnect Victron"
+        return l
     end
-    link.connected, link.token = true, state.token
-    if text(state.err) then link.err = state.err end
-    if finite(state.last) and finite(state.delay) then
-        link.last, link.delay = state.last, math.min(86400, state.delay)
+    l.user,l.site,l.key,l.connected=V.id(auth.user),V.id(auth.site),auth.key,true
+    local data=ctx.storage:read(CACHE)
+    local cache=data and ctx.json:decode(data)
+    local binding=l.user.."/"..l.site
+    if object(ctx,cache) and cache.binding==binding then
+        if valid(ctx,cache.snapshot,binding) and cache.snapshot.site.id==l.site then
+            l.snapshot=cache.snapshot
+            l:age(ctx)
+        end
+        l.retryAt=V.id(cache.retryAt)
+        local last,delay=V.id(cache.last),V.id(cache.delay)
+        if last and delay and delay<=86400 then
+            l.last,l.delay=last,delay
+            if type(cache.err)=="string" then l.err=cache.err end
+        end
     end
-    if valid(ctx, state.snapshot) then
-        link.snapshot = state.snapshot
-        if finite(state.seen) then link.seen = state.seen end
-        link:age(ctx)
-    end
-    return link
+    return l
 end
 
 function L:age(ctx)
-    local s, now = self.snapshot, epoch(ctx)
-    if not s then return nil end
-    -- Midnight is determined by the installation, even if the reader travels.
-    if finite(s.today.expires_epoch) and (not now or now >= s.today.expires_epoch) then
-        s.today = {}
-    end
-    local age = s.source.age_seconds
-    if not text(s.source.latest_value_at) or not finite(age) or age < 0 then return nil end
-    local dt
-    if self.seen and now and now >= self.seen then dt = now - self.seen
-    elseif self.seen_ms then dt = elapsed(ctx,self.seen_ms) end
-    if dt then return math.min(age, 2147483647 - dt) + dt end
+    local d,now=self.snapshot,epoch(ctx)
+    if not d then return end
+    local t=d.today
+    if t.day and (not now or not t.fetched or now<t.fetched or
+            V.midnight(now,t.offset,t)~=t.day) then d.today={} end
+    local stamp=V.id(d.source.timestamp)
+    if stamp and now and now>=stamp then return now-stamp end
 end
-
+local function cooldown(ctx,l)
+    local now=epoch(ctx)
+    return l.retryAt and now and math.max(0,l.retryAt-now) or 0
+end
 function L:due(ctx)
-    if not self.delay then return 0 end
-    local now = epoch(ctx)
-    local dt
-    if self.last and now and now >= self.last then dt = now - self.last
-    elseif self.last_ms then dt = elapsed(ctx,self.last_ms) end
-    return math.max(0, self.delay - (dt or self.delay))
+    local now=epoch(ctx)
+    local remaining=cooldown(ctx,self)
+    if self.last and now and now>=self.last then
+        remaining=math.max(remaining,self.delay-(now-self.last))
+    end
+    return remaining
 end
 
-local function clear(ctx, link, reason)
-    link.snapshot, link.token, link.connected = nil, nil, false
-    link.delay, link.err = nil, reason
-    if not ctx.storage:remove(STORE) then link.err = "Check reader storage" end
+local function save(ctx,l)
+    if not write(ctx,CACHE,{binding=l.user.."/"..l.site,snapshot=l.snapshot,
+        last=l.last,delay=l.delay,err=l.err,retryAt=l.retryAt}) then l.err="Cannot save readings" end
 end
 
-local function decode(ctx, response)
-    if not response.ok then
-        if response.err == "no_network" then return nil, "Reader offline" end
-        if response.err == "timeout" then return nil, "Request timed out" end
-        if not epoch(ctx) then return nil, "Set the reader clock" end
-        return nil, "Cannot reach service"
+local function decode(ctx,res)
+    if res.err=="limit_exceeded" or res.err=="out_of_memory" then return nil,"VRM response too large" end
+    if not res.ok then
+        if res.err=="no_network" then return nil,"Reader offline" end
+        if res.err=="timeout" then return nil,"Request timed out" end
+        return nil,"Cannot reach VRM"
     end
-    local status = response.status
-    if status == 401 or status == 403 then return nil, RECONNECT end
-    if status == 429 then return nil, "Service busy" end
-    if status == 404 or status == 410 then return nil, "Link expired" end
-    if status == 204 then return {} end
-    if status < 200 or status >= 300 then return nil, "Service unavailable" end
-    if response.err or response.bytes > 16384 or response.bytes ~= #response.body then
-        return nil, BAD
+    if res.status==401 then return nil,"Token rejected by VRM" end
+    if res.status==403 then return nil,DENIED end
+    if res.status==429 then return nil,"VRM busy" end
+    if res.status~=200 then return nil,"VRM unavailable" end
+    if res.err or type(res.body)~="string" or #res.body~=res.bytes or res.bytes>131072 then return nil,BAD end
+    local r=ctx.json:decode(res.body)
+    if not object(ctx,r) then return nil,BAD end
+    if r.success~=true then
+        if r.error_code=="invalid_credentials" then return nil,"Token rejected by VRM" end
+        return nil,BAD
     end
-    local data = ctx.json:decode(response.body)
-    if not object(ctx,data) then return nil, BAD end
-    return data
+    return r
 end
 
-local function request(ctx, link, method, path, key, callback)
-    if link.base == "" then callback(ctx,nil,"No service configured"); return end
-    if not ctx.net or (ctx.lock and not ctx.lock.net) then
-        callback(ctx,nil,"Network unavailable"); return
-    end
-    local headers = {accept="application/json"}
-    if key then headers.authorization = "Bearer " .. key end
-    local pending = {}
-    link.request, link.busy = pending, true
-    local job, why = ctx.net:request({
-        url=link.base .. "/v1" .. path, method=method, headers=headers, timeout_ms=25000
-    }, function(c,res)
-        if link.request ~= pending then return end
-        link.request, link.busy = nil, false
-        if pending.on_cancel then pending.on_cancel(c); return end
-        local data, err = decode(c,res)
-        local retry = res.headers and tonumber(res.headers["retry-after"])
-        callback(c, data, err, res.status, retry)
+local function get(ctx,l,path,key,timeout,cb)
+    if not ctx.net or (ctx.lock and not ctx.lock.net) then cb(ctx,nil,"Network unavailable"); return end
+    if not epoch(ctx) then cb(ctx,nil,"Set the reader clock"); return end
+    local pending={}
+    l.busy,l.pending=true,pending
+    local job,why=ctx.net:request({
+        url=ROOT..path,method="GET",timeout_ms=timeout,
+        headers={accept="application/json",["x-authorization"]="Token "..key}
+    },function(c,res)
+        if pending~=l.pending then return end
+        l.busy,l.pending=false,nil
+        local data,err=decode(c,res)
+        local retry=res.headers and tonumber(res.headers["retry-after"])
+        if retry and retry>0 then retry=math.min(86400,math.ceil(retry)) else retry=nil end
+        if err=="VRM busy" then retry=retry or 60 end
+        if retry and epoch(c) then l.retryAt=epoch(c)+retry end
+        cb(c,data,err)
     end)
-    pending.job = job
+    pending.job=job
     if not job then
-        link.request, link.busy = nil, false
-        callback(ctx,nil,why == "busy" and "Network busy" or "Network unavailable")
+        l.busy,l.pending=false,nil
+        cb(ctx,nil,why=="busy" and "Network busy" or "Network unavailable")
     end
 end
 
-function L:refresh(ctx,done)
-    if self.busy or self.pair or not self.connected or self:due(ctx) > 0 then return false end
-    if not ctx.net or (ctx.lock and not ctx.lock.net) then
-        self.err = "Saved readings"
-        done(ctx)
-        return false
-    end
-    local start, start_ms = epoch(ctx), ctx.clock:millis()
-    request(ctx,self,"GET","/display",self.token,function(c,s,err,status,retry)
-        if status == 401 then
-            clear(c,self,RECONNECT)
-            done(c)
-            return
+function L:cancel()
+    local pending=self.pending
+    self.busy,self.pending,self.candidate,self.sites=false,nil,nil,nil
+    self.retryKey=nil
+    if pending and pending.job then pending.job:cancel() end
+end
+function L:disconnect(ctx,reason)
+    self:cancel()
+    local removed=ctx.storage:remove(AUTH)
+    if not removed and not ctx.storage:write(AUTH,"{}") then self.err=STORAGE; return false end
+    self.key,self.user,self.site,self.snapshot,self.connected=nil,nil,nil,nil,false
+    self.last,self.delay,self.err,self.retryAt=nil,nil,reason,nil
+    local removedCache=ctx.storage:remove(CACHE)
+    if not P.clear(ctx) or not removedCache then self.err=STORAGE end
+    return true
+end
+local function denied(err) return err=="Token rejected by VRM" or err==DENIED end
+local function installations(uid) return "/users/"..uid.."/installations" end
+
+-- Keep a proposed credential in memory until VRM confirms the account and
+-- the user picks a site. Cancelling a switch leaves the old binding intact.
+function L:discover(ctx,key,done)
+    if ctx.lock or self.busy then return end
+    if cooldown(ctx,self)>0 then self.err="VRM busy"; done(ctx); return end
+    self.err,self.retryAt,self.retryKey=nil,nil,nil
+    if self.connected then key=self.key end
+    if not token(key) then self.err="Enter a valid VRM token"; done(ctx); return end
+    local function fail(c,err)
+        self.err=err
+        -- Keep a manually entered key only in RAM after transient failures.
+        if not self.connected and not denied(err) and err~="No installations found" then
+            self.retryKey=key
         end
-        local prior_error = self.err
-        self.err, self.last, self.last_ms = err, epoch(c), c.clock:millis()
-        if valid(c,s) and (not self.snapshot or s.binding_revision ~= self.snapshot.binding_revision
-                or s.site.id == self.snapshot.site.id) then
-            self.snapshot, self.seen, self.seen_ms = s, epoch(c), c.clock:millis()
-            self.delay = math.min(86400, math.ceil(s.refresh_after_seconds))
-            -- Sleep timers wake on the minute. The service deducts processing
-            -- time in its wait hint, and prevents duplicate upstream requests.
-            if c.lock and self.delay <= 60 then
-                self.last, self.last_ms = start, start_ms
+        if self.connected and self.retryAt then
+            self.last,self.delay=epoch(c),60
+            save(c,self)
+        end
+        if self.connected and denied(err) then self:disconnect(c,err) end
+        done(c)
+    end
+    local function list(c,uid)
+        get(c,self,installations(uid),key,18000,function(active,data,err)
+            if not data then fail(active,err); return end
+            local sites=V.sites(data)
+            if not sites then fail(active,BAD); return end
+            if #sites==0 then
+                if self.connected then self:disconnect(active,"No installations found") end
+                fail(active,"No installations found"); return
             end
-            self:age(c)
+            self.sites,self.candidate=sites,{user=uid,key=key}
+            done(active)
+        end)
+    end
+    if self.connected then list(ctx,self.user); return end
+    get(ctx,self,"/users/me",key,18000,function(c,data,err)
+        local uid=data and object(c,data.user) and V.id(data.user.id)
+        if not uid then fail(c,err or BAD); return end
+        list(c,uid)
+    end)
+end
+
+function L:select(ctx,index)
+    local choice=self.sites and self.sites[index]
+    local candidate=self.candidate
+    if not choice or not candidate or self.busy or ctx.lock then return false end
+    if self.site~=choice.id or self.user~=candidate.user then
+        if not ctx.storage:remove(CACHE) or not write(ctx,AUTH,{
+            key=candidate.key,user=candidate.user,site=choice.id
+        }) then self.err=STORAGE; return false end
+        self.snapshot,self.last,self.delay=nil,nil,nil
+    end
+    self.key,self.user,self.site=candidate.key,candidate.user,choice.id
+    self.connected,self.sites,self.candidate,self.err=true,nil,nil,nil
+    return true
+end
+
+function L:refresh(ctx,done,manual)
+    if self.busy or self.sites or not self.connected or (ctx.lock and not ctx.lock.net) then return false end
+    if cooldown(ctx,self)>0 or (not manual and self:due(ctx)>0) then return false end
+    self.retryAt=nil
+    local start=epoch(ctx)
+    local function finish(c,err)
+        if denied(err) then
+            self:disconnect(c,err)
         else
-            self.err = err or BAD
-            if status == 403 then self.snapshot = nil end
-            self.delay = prior_error and math.min(900, 2 * math.max(30,self.delay or 30)) or 60
+            local previous=self.err
+            self.err=err
+            self.last=(err and epoch(c)) or start
+            self.delay=err and previous and math.min(900,2*(self.delay or 60)) or 60
+            save(c,self)
         end
-        -- Explicit backoff runs from the response, even in a lock session.
-        if finite(retry) and retry > 0 then
-            self.last, self.last_ms = epoch(c), c.clock:millis()
-            self.delay = math.min(86400,math.max(self.delay,math.ceil(retry)))
-        end
-        if not save(c,self) then self.err = "Cannot save readings" end
         done(c)
-    end)
-    return true
-end
-
-local function close_pair(link)
-    if link.timer then link.timer:cancel(); link.timer = nil end
-    if link.pair then link.pair.qr:release(); link.pair = nil end
-end
-
-local function finish(ctx,link,done,reason)
-    close_pair(link)
-    link.err = reason
-    done(ctx)
-end
-
-local function expired(ctx,p)
-    return elapsed(ctx,p.start_ms) >= p.expires
-end
-
-local poll
-local function schedule(ctx,link,done,seconds)
-    local p = link.pair
-    local left = p.expires - elapsed(ctx,p.start_ms)
-    if left <= 0 then finish(ctx,link,done,"Link expired"); return end
-    link.timer = ctx:after(math.min(left,seconds) * 1000,function(c)
-        if link.pair ~= p then return end
-        link.timer = nil
-        if p.manage or expired(c,p) then finish(c,link,done,"Link expired")
-        else poll(c,link,done,p) end
-    end)
-    if not link.timer then finish(ctx,link,done,"Timer unavailable") end
-end
-
-poll = function(ctx,link,done,p)
-    local path = "/pairings/" .. p.id
-    request(ctx,link,p.claim and "POST" or "GET",path .. (p.claim and "/claim" or ""),
-        p.key,function(c,result,err,status,retry)
-        if link.pair ~= p then return end
-        if expired(c,p) then finish(c,link,done,"Link expired"); return end
-        if err then
-            if status and status < 500 and status ~= 429 then
-                finish(c,link,done,err); return
-            end
-            link.err = err
-            schedule(c,link,done,math.max(p.interval, math.ceil(retry or 10)))
-            done(c)
-            return
-        end
-        link.err = nil
-        if p.claim then
-            if not token(result.reader_token) then finish(c,link,done,BAD); return end
-            -- A lost claim response or failed write retries the same claim.
-            link.token = result.reader_token
-            if not save(c,link) then
-                link.token, link.err = nil, "Check reader storage"
-                schedule(c,link,done,p.interval)
-                done(c)
-                return
-            end
-            close_pair(link)
-            link.connected = true
-            link:refresh(c,done)
-            done(c)
-        elseif result.status == "approved" then
-            p.claim = true
-            poll(c,link,done,p)
-        elseif result.status == "pending" then
-            schedule(c,link,done,p.interval)
-            done(c)
-        else
-            finish(c,link,done,result.status == "denied" and "Connection denied"
-                or result.status == "expired" and "Link expired" or BAD)
-        end
-    end)
-end
-
-local function start_pair(ctx,link,done,manage)
-    if ctx.lock or link.busy or link.pair or link.connected ~= manage then return false end
-    link.err = nil
-    local path = manage and "/reader/management-link" or "/pairings"
-    request(ctx,link,"POST",path,link.token,function(c,r,err,status)
-        if err then
-            if manage and status == 401 then clear(c,link,RECONNECT) end
-            finish(c,link,done,err); return
-        end
-        if not text(r.phone_url) or #r.phone_url > 1024
-           or r.phone_url:sub(1,#link.base) ~= link.base
-           or not finite(r.expires_in) or r.expires_in < 1 or r.expires_in > 3600
-           or (manage and not r.phone_url:sub(#link.base+1):match("^/manage/[%w_%-]+$"))
-           or (not manage and (not token(r.id) or not token(r.poll_token) or not text(r.code)
-                or r.phone_url ~= link.base .. "/pair/" .. r.id or not r.code:match("^%d%d%d%d%d%d$"))) then
-            finish(c,link,done,BAD); return
-        end
-        local qr = c.qr:encode(r.phone_url,{size=280})
-        if not qr then finish(c,link,done,"Cannot create QR code"); return end
-        local lifetime = math.floor(r.expires_in)
-        local interval = finite(r.interval) and math.max(2,math.ceil(r.interval)) or 5
-        link.pair = {code=manage and "" or r.code, qr=qr, manage=manage,
-                     expires=lifetime, start_ms=c.clock:millis(), interval=interval,
-                     id=r.id, key=r.poll_token}
-        schedule(c,link,done,manage and lifetime or interval)
-        done(c)
-    end)
-    return true
-end
-
-function L:begin(ctx,done)
-    return start_pair(ctx,self,done,false)
-end
-
-function L:manage(ctx,done)
-    return start_pair(ctx,self,done,true)
-end
-
-function L:cancel(ctx,done)
-    local p = self.pair
-    close_pair(self)
-    self.err = nil
-    if p and not p.manage then
-        local function revoke(c)
-            request(c,self,"DELETE","/pairings/" .. p.id,p.key,function(active,_,err,status)
-                if err and status ~= 410 and status ~= 404 then self.err = "Pairing will expire" end
-                done(active)
-            end)
-        end
-        -- A cancelled job holds the host's only slot for up to its deadline.
-        -- Discard an in-flight poll/claim result and use its free slot to revoke.
-        if self.request then self.request.on_cancel = revoke else revoke(ctx) end
-    elseif self.request then
-        if self.request.job then self.request.job:cancel() end
-        self.request, self.busy = nil, false
     end
-    done(ctx)
-end
-
-function L:disconnect(ctx,done)
-    if ctx.lock or self.busy or self.pair or not self.connected then return false end
-    request(ctx,self,"DELETE","/reader",self.token,function(c,_,err,status)
-        if err and status ~= 401 then self.err = "Disconnect failed"
-        else clear(c,self,nil) end
-        done(c)
+    local path=installations(self.user).."?extended=1&idSite="..self.site
+    get(ctx,self,path,self.key,15000,function(c,data,err)
+        if not data then finish(c,err); return end
+        if object(c,data.records) and not next(data.records) then finish(c,DENIED); return end
+        local d=V.live(data,self.user,self.site)
+        if not d then finish(c,BAD); return end
+        self:age(c)
+        local prior=self.snapshot and self.snapshot.today
+        self.snapshot=d
+        local now=epoch(c)
+        local day=V.midnight(now,d.site.offset,prior)
+        if not day or day>=now then finish(c); return end
+        if prior and prior.day==day then
+            d.today=prior
+            if now-prior.fetched<900 then finish(c); return end
+        end
+        -- One optional stats request fits after live data even in a 28s lock session.
+        local stats="/installations/"..self.site.."/stats?type=live_feed&interval=days&start="..day.."&end="..now
+        get(c,self,stats,self.key,10000,function(active,body,problem)
+            if problem=="Token rejected by VRM" or problem=="VRM busy" then finish(active,problem); return end
+            local totals=body and V.today(body,day,now,d.site.offset)
+            if totals then d.today=totals
+            elseif problem==DENIED then
+                -- Permission for statistics can differ from live read access.
+                d.today={day=day,offset=d.site.offset,fetched=now}
+            end
+            finish(active)
+        end)
     end)
     return true
 end
-
 return L

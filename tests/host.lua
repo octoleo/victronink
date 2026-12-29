@@ -1,4 +1,4 @@
--- Small fakes for input, time and storage. All requests go to a TestClient.
+-- Small fakes for input, time and storage. The test controls all HTTP replies.
 package.path=reader.."/?.lua;"..package.path
 local tasks, ms = {},0
 ctx={
@@ -11,11 +11,11 @@ ctx={
     fonts={size=function(_,px) return {line_height=px,measure=function(_,s)
         return math.floor(utf8.len(s)*px*.55)
     end} end},
-    clock={now=function() return {epoch_sec=os.time()+ms//1000,valid=true,hour=14,minute=32} end,
+    clock={now=function() return {epoch_sec=(epoch or os.time())+ms//1000,valid=true,hour=14,minute=32} end,
            millis=function() return ms end},
     lock=lock and {net=network} or nil,lockscreen={is_default=function() return sleeping end,
         set_default=function() sleeping=true end, clear_default=function() sleeping=false end},
-    input={pointer=touch,keys={ok=not touch},text=function(_,opts,cb) cb(ctx,answer) end},
+    input={pointer=touch,keys={ok=not touch},text=function(_,opts,cb) prompt=opts; cb(ctx,answer) end},
     i18n={t=function(_,s) return translations[s] or s end}, invalidate=function() end,
     qr={encode=function(_,s) qr=s; return {width=260,release=function() qr=nil end} end},
     net=network and {request=function(_,req,cb)

@@ -15,3 +15,8 @@ pilot-reader/
 *.sqlite-*
 .xtapp/
 dist/
+
+# Never package local XTApp storage or credentials.
+vrm-auth.json
+vrm-display.json
+vrm-readings.json

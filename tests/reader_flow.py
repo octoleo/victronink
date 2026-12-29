@@ -15,15 +15,14 @@ import httpx2
 
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from lupa.lua55 import LuaRuntime, lua_type
+from reader_host import ROOT, ReaderHost
 
-ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "service"))
 from main import Service, build
 from provider import Demo, Victron, ISSUER
 from energy import demo_data
 sys.path.insert(0, str(ROOT))
-from prepare_reader import prepare
+from prepare_reader import _assemble, prepare
 
 ORIGIN = "https://victronink.test"
 
@@ -33,66 +32,17 @@ def form(page):
     return {"csrf": re.search(r'name="csrf" value="([^"]+)"', page.text)[1]}
 
 
-class ReaderTest(unittest.TestCase):
+class ReaderTest(ReaderHost):
+    answer = ORIGIN
+
     def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory())) / "pilot"
+        _assemble("", self.directory)
         self.api = TestClient(build(Service(Demo(ORIGIN), ":memory:", Fernet.generate_key())),
                               base_url=ORIGIN)
         self.api.__enter__()
         self.addCleanup(self.api.__exit__, None, None, None)
-        self.files = {}
-        self.start()
-
-    def start(self, touch=True, lock=False, locale="en", net=True):
-        vm = self.vm = LuaRuntime(unpack_returned_tuples=True)
-        g = self.g = vm.globals()
-        reader_dir = getattr(self, "directory", ROOT / "reader")
-        g.reader = reader_dir.as_posix()
-        g.touch, g.lock, g.network = touch, lock, net
-        g.translations = vm.table_from(dict(line.split("\t") for line in
-            (reader_dir / "lang" / f"{locale}.tsv").read_text().splitlines() if line))
-        g.read = self.files.get
-        g.write = self.files.__setitem__
-        g.remove = lambda k: self.files.pop(k, None)
-        g.null = object()
-        def cast(x):
-            if x is None:
-                return g.null
-            if isinstance(x, dict):
-                return vm.table_from({k: cast(v) for k, v in x.items()})
-            if isinstance(x, list):
-                return vm.table_from([cast(v) for v in x])
-            return x
-
-        def plain(x):
-            if x is g.null:
-                return None
-            if lua_type(x) == "table":
-                return {k: plain(v) for k, v in x.items()}
-            return x
-        g.encode = lambda x: json.dumps(plain(x), ensure_ascii=False, allow_nan=False)
-        g.decode = lambda s: cast(json.loads(s))
-        g.answer = ORIGIN
-        vm.execute((ROOT/"tests/host.lua").read_text())
-        vm.execute((reader_dir/("lock.lua" if lock else "index.lua")).read_text())
-        g.on_load(g.ctx)
-        self.draw()
-
-    def draw(self):
-        self.g.frame()
-        self.labels = list(self.g.labels.values())
-
-    def expects(self, *parts):
-        for part in parts:
-            self.assertTrue(any(part in s for s in self.labels), (part,self.labels))
-
-    def tap(self,x,y):
-        self.g.tap(x,y)
-        self.draw()
-
-    def key(self,k):
-        status=self.g.key(k)
-        self.draw()
-        return status
+        super().setUp()
 
     def transact(self, method, path):
         item = self.g.job

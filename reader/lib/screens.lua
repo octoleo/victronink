@@ -32,9 +32,8 @@ function S.settings(ctx,g,a)
         {"Keep dashboard awake",toggle(p.awake),315},
         {"Display name",p.alias~="" and p.alias or T("Automatic"),165},
         {"Solar capacity",cap(p.solar)},{"Grid scale",cap(p.grid)},{"AC load scale",cap(p.load)},
-        {l.connected and "Manage on phone" or "Connect VRM",T("Open"),257},
-        {l.connected and "Disconnect reader" or "Service address",
-            l.connected and T("Review") or p.url~="" and p.url:sub(9) or T("Set up"),206}
+        {l.connected and "Change installation" or "Connect VRM",T(l.connected and "Choose" or "Open"),257},
+        {l.connected and "Disconnect reader" or "VRM access token",T(l.connected and "Review" or "Set up"),257}
     }
     rows(g,T,options,88,67,a.focus)
     text(g,240,657,447,T(a.note or (l.busy and "Connecting..." or l.err or "Wi-Fi wakes use extra battery.")),17,true)
@@ -73,25 +72,27 @@ function S.details(ctx,g,a)
     I.button(g,12,717,222,56,T("Dashboard"),a.focus==1)
     I.button(g,246,717,222,56,T(i==4 and "Summary" or B.names[i+1]),a.focus==2)
 end
-function S.pair(ctx,g,a)
+function S.sites(ctx,g,a)
     local T,l=tr(ctx),a.link
-    title(g,T(a.manage and "Manage on phone" or "Connect VRM"))
-    local p=l.pair
-    text(g,240,122,439,l.base,19,true)
-    if p then
-        text(g,240,175,434,T("Scan with your phone"),23,true)
-        local q=p.qr
-        g:image(q,240-q.width//2,346-q.width//2,{invert=ctx.device:display().dark})
-        local remain=math.max(0,p.expires-(((ctx.clock:millis()-p.start_ms)&0x7fffffff)//1000))
-        text(g,240,524,431,p.manage and T("Manage this reader") or p.code,34,true)
-        text(g,240,579,442,T(p.manage and "Open the link once, then return here." or "Confirm the matching code on your phone."),17)
-        text(g,240,629,432,T("Expires in").." "..string.format("%d:%02d",remain//60,remain%60),19)
-        if l.err then text(g,240,673,449,T(l.err),17) end
-    else
-        text(g,240,329,449,T(l.busy and "Connecting..." or l.err or "Link expired"),23,true)
-        if not l.busy then I.button(g,14,511,452,57,T("Try again"),a.focus==1) end
+    local sites,first,list=l.sites or {},a.start or 1,{}
+    title(g,T("Choose installation"))
+    text(g,25,97,290,T("Installation"),17,true,"left")
+    text(g,452,97,124,T("VRM ID"),17,true,"right")
+    line(g,18,119,462,119,1)
+    for i=first,math.min(first+6,#sites) do
+        local site=sites[i]
+        list[#list+1]={site.name,tostring(site.id),290}
     end
-    I.button(g,14,718,452,57,T(a.manage and "Back" or "Cancel"),a.focus==2)
+    -- Names come from the account. Even a site named "Grid" must stay literal.
+    rows(g,function(name) return name end,list,120,68,a.focus)
+    local note=a.note or (l.busy and "Connecting..." or l.err)
+    if not note and #sites==0 then note="No installations found" end
+    if note then text(g,240,624,448,T(note),17,true) end
+    if #sites>7 then
+        text(g,240,659,448,string.format("%d / %d",(first-1)//7+1,(#sites+6)//7),19,true)
+        I.button(g,12,690,222,60,T("Previous"),a.focus==#list+1)
+        I.button(g,246,690,222,60,T("Next"),a.focus==#list+2)
+    end
 end
 function S.connect(ctx,g,a)
     local T,l=tr(ctx),a.link
@@ -104,30 +105,34 @@ function S.connect(ctx,g,a)
     end
     if l.connected then
         text(g,240,218,444,T("Waiting for readings"),26,true)
-        text(g,240,293,440,T(l.err or "Connecting..."),19)
+        local note=a.note or (not l.busy and l.err)
+        if note then text(g,240,293,440,T(note),19) end
     else
         text(g,24,144,433,T("Connect your installation"),26,true,"left")
-        local steps={"Scan the QR code with your phone","Sign in with Victron","Choose your VRM installation"}
+        local steps={"Create a personal token in VRM","Enter the token on this reader","Choose your VRM installation"}
         for i,k in ipairs(steps) do
             local y=168+i*73
             g:circle(46,y,18,{line_width=2})
             text(g,46,y,27,tostring(i),19,true)
             text(g,85,y,370,T(k),21,false,"left")
         end
-        if a.note or l.err then text(g,240,450,448,T(a.note or l.err),17,true) end
+        text(g,240,450,448,T(a.note or l.err or "Never enter your VRM password."),17,true)
     end
-    I.button(g,14,489,452,62,T(l.connected and "Manage on phone" or "Connect VRM"),a.focus==1)
+    local action=l.busy and "Connecting..." or (l.connected or l.retryKey) and "Try again" or "Enter VRM token"
+    I.button(g,14,489,452,62,T(action),a.focus==1)
     I.button(g,14,577,452,62,T("Settings"),a.focus==2,true)
     line(g,16,683,464,683)
     text(g,240,717,445,T("Read-only Victron dashboard"),19,true)
-    text(g,240,758,442,l.base~="" and l.base or T("Set the pairing service address to begin."),17)
+    text(g,240,758,442,T("Your token is saved on this reader."),17)
 end
 function S.disconnect(ctx,g,a)
     local T=tr(ctx)
     title(g,T("Disconnect reader"))
-    text(g,240,280,445,T("Remove this reader's access?"),23,true)
-    text(g,240,333,448,T("This clears the saved readings."),19)
-    if a.link.err then text(g,240,418,445,T(a.link.err),17) end
+    text(g,240,258,445,T("Disconnect from Victron?"),23,true)
+    text(g,240,319,448,T("This removes the saved token and readings."),19)
+    text(g,240,364,448,T("Revoke the token separately in VRM."),19)
+    local note=a.note or a.link.err
+    if note then text(g,240,430,445,T(note),17,true) end
     I.button(g,12,665,222,62,T("Cancel"),a.focus==1)
     I.button(g,246,665,222,62,T("Disconnect"),a.focus==2)
 end
