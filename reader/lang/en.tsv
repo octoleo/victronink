@@ -49,6 +49,10 @@ Choose	Choose
 Connect VRM	Connect VRM
 Disconnect reader	Disconnect reader
 VRM access token	VRM access token
+Studio	Studio
+Change the token in Studio.	Change the token in Studio.
+Token supplied by Studio	Token supplied by Studio
+Clears readings. The app keeps the token.	Clears readings. The app keeps the token.
 On	On
 Off	Off
 Unset	Unset

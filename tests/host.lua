@@ -2,6 +2,10 @@
 package.path=reader.."/?.lua;"..package.path
 local tasks, ms = {},0
 ctx={
+    hash={sha256=function(_,s) return sha256(s) end},
+    hex={encode=function(_,s)
+        return (s:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
+    end},
     json={null=null, encode=function(_,t) return encode(t) end, decode=function(_,s) return decode(s) end},
     storage={read=function(_,k) return read(k),"not_found" end,
              write=function(_,k,v) write(k,v); return true end,

@@ -3,7 +3,7 @@ local a={}
 local function read(ctx)
     a.age=a.link:age(ctx)
     if not a.link.connected and a.p.binding~="" then
-        a.p=P.load(ctx)
+        a.p=P.load(ctx,a.link)
     end
     a.d=a.link.snapshot
     P.bind(ctx,a.p,a.d)
@@ -42,15 +42,6 @@ changed=function(ctx)
     else ctx:invalidate() end
     schedule(ctx)
 end
-function on_load(ctx)
-    I.init(ctx)
-    a.p=P.load(ctx)
-    a.link=L.open(ctx)
-    read(ctx)
-    page(ctx,home())
-    if a.p.awake then awake(ctx) end
-    if not a.link:refresh(ctx,changed) then schedule(ctx) end
-end
 function on_draw(ctx,g)
     if a.page=="board" then B.draw(ctx,g,a,false)
     else g:clear(); S[a.page](ctx,g,a) end
@@ -67,7 +58,7 @@ local function edit(ctx,key,name)
             end
         end
         a.p[key]=s
-        if not P.save(c,a.p) then a.p=P.load(c); a.note="Check reader storage"
+        if not P.save(c,a.p) then a.p=P.load(c,a.link); a.note="Check reader storage"
         else
             a.note=nil
         end
@@ -94,12 +85,23 @@ local function connect(ctx)
         end)
         c:invalidate()
     end
-    if l.connected then discover(ctx); return end
+    if l.connected or l.configId then discover(ctx); return end
     if l.retryKey and not a.fromSettings then discover(ctx,l.retryKey); return end
     ctx.input:text({title=ctx.i18n:t("VRM access token"),text="",max_bytes=256,secret=true},
         function(c,s)
             if s then discover(c,(s:match("^%s*(.-)%s*$"))) end
         end)
+end
+function on_load(ctx)
+    I.init(ctx)
+    a.link=L.open(ctx)
+    a.p=P.load(ctx,a.link)
+    read(ctx)
+    page(ctx,home())
+    if a.p.awake then awake(ctx) end
+    if a.link.configId and not a.link.connected and not a.link.paused and not a.link.err then
+        connect(ctx)
+    elseif not a.link:refresh(ctx,changed) then schedule(ctx) end
 end
 local function back(ctx)
     if a.page=="sites" then
@@ -128,7 +130,9 @@ local function settings(ctx,n)
     elseif n==6 then edit(ctx,"load","AC load scale (kW)")
     elseif n==7 then connect(ctx)
     elseif n==8 then
-        if a.link.connected then page(ctx,"disconnect") else connect(ctx) end
+        if a.link.connected then page(ctx,"disconnect")
+        elseif a.link.configId then a.note="Change the token in Studio."
+        else connect(ctx) end
     elseif n==9 then back(ctx) end
     ctx:invalidate()
 end
@@ -160,7 +164,7 @@ local function activate(ctx,n)
     elseif a.page=="disconnect" then
         if n==1 then back(ctx)
         elseif a.link:disconnect(ctx) then
-            a.p=P.load(ctx)
+            a.p=P.load(ctx,a.link)
             awake(ctx)
             if ctx.lockscreen and ctx.lockscreen:is_default() then ctx.lockscreen:clear_default() end
             page(ctx,"connect")

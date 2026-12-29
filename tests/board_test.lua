@@ -181,7 +181,12 @@ for _,case in ipairs({
     {"disconnect","Disconnect",{connected=true}},
     {"sites","Next",{sites=sites}},
     {"sites","100000008",{sites=sites},false,8},
-    {"settings","Change installation",{connected=true}}
+    {"settings","Change installation",{connected=true}},
+    {"connect","Token supplied by Studio",{busy=true,configId="configured"}},
+    {"connect","Change the token in Studio.",{configId="configured",err="Token rejected by VRM"}},
+    {"connect","Connect VRM",{configId="configured",paused=true}},
+    {"settings","Studio",{configId="configured"}},
+    {"disconnect","Clears readings. The app keeps the token.",{connected=true,configId="configured"}}
 }) do
     frame={name="setup-"..frames,count=0,labels={},bytes=0}
     ctx.lock=case[4] and {net=false} or nil

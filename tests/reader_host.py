@@ -1,4 +1,5 @@
 """Shared offline Lua host for the direct VRM reader and hosted pairing pilot."""
+import hashlib
 import json
 from pathlib import Path
 import unittest
@@ -32,6 +33,7 @@ class ReaderHost(unittest.TestCase):
         g.read = self.files.get
         g.write = self.files.__setitem__
         g.remove = lambda k: self.files.pop(k, None)
+        g.sha256 = lambda s: hashlib.sha256(s.encode()).digest()
         g.null = object()
 
         def cast(x):

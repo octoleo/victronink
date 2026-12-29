@@ -33,7 +33,7 @@ function S.settings(ctx,g,a)
         {"Display name",p.alias~="" and p.alias or T("Automatic"),165},
         {"Solar capacity",cap(p.solar)},{"Grid scale",cap(p.grid)},{"AC load scale",cap(p.load)},
         {l.connected and "Change installation" or "Connect VRM",T(l.connected and "Choose" or "Open"),257},
-        {l.connected and "Disconnect reader" or "VRM access token",T(l.connected and "Review" or "Set up"),257}
+        {l.connected and "Disconnect reader" or "VRM access token",T(l.connected and "Review" or l.configId and "Studio" or "Set up"),257}
     }
     rows(g,T,options,88,67,a.focus)
     text(g,240,657,447,T(a.note or (l.busy and "Connecting..." or l.err or "Wi-Fi wakes use extra battery.")),17,true)
@@ -103,10 +103,14 @@ function S.connect(ctx,g,a)
         text(g,240,374,442,T(l.connected and "Waiting for readings" or "Unlock to connect"),23,true)
         return
     end
-    if l.connected then
-        text(g,240,218,444,T("Waiting for readings"),26,true)
+    if l.connected or l.configId then
+        local heading=l.connected and "Waiting for readings" or "Connect your installation"
+        text(g,240,218,444,T(heading),26,true)
         local note=a.note or (not l.busy and l.err)
         if note then text(g,240,293,440,T(note),19) end
+        if l.configId and (note=="Token rejected by VRM" or note=="Enter a valid VRM token" or note=="VRM access denied") then
+            text(g,240,357,440,T("Change the token in Studio."),19)
+        end
     else
         text(g,24,144,433,T("Connect your installation"),26,true,"left")
         local steps={"Create a personal token in VRM","Enter the token on this reader","Choose your VRM installation"}
@@ -118,18 +122,21 @@ function S.connect(ctx,g,a)
         end
         text(g,240,450,448,T(a.note or l.err or "Never enter your VRM password."),17,true)
     end
-    local action=l.busy and "Connecting..." or (l.connected or l.retryKey) and "Try again" or "Enter VRM token"
+    local action=l.configId and "Connect VRM" or "Enter VRM token"
+    if l.busy then action="Connecting..."
+    elseif l.connected or l.retryKey or (l.configId and l.err) then action="Try again" end
     I.button(g,14,489,452,62,T(action),a.focus==1)
     I.button(g,14,577,452,62,T("Settings"),a.focus==2,true)
     line(g,16,683,464,683)
     text(g,240,717,445,T("Read-only Victron dashboard"),19,true)
-    text(g,240,758,442,T("Your token is saved on this reader."),17)
+    text(g,240,758,442,T(l.configId and "Token supplied by Studio" or "Your token is saved on this reader."),17)
 end
 function S.disconnect(ctx,g,a)
     local T=tr(ctx)
     title(g,T("Disconnect reader"))
     text(g,240,258,445,T("Disconnect from Victron?"),23,true)
-    text(g,240,319,448,T("This removes the saved token and readings."),19)
+    text(g,240,319,448,T(a.link.configId and "Clears readings. The app keeps the token."
+        or "This removes the saved token and readings."),19)
     text(g,240,364,448,T("Revoke the token separately in VRM."),19)
     local note=a.note or a.link.err
     if note then text(g,240,430,445,T(note),17,true) end

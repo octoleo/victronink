@@ -2,10 +2,14 @@
 -- the chosen account and installation, including when changing from the pilot.
 local P={}
 local FILE="vrm-display.json"
-function P.load(ctx)
+function P.load(ctx,link)
     local raw=ctx.storage:read(FILE)
     local s=raw and ctx.json:decode(raw)
     if type(s)~="table" or s==ctx.json.null then s={} end
+    -- A new Studio configuration can reuse this app's private directory.
+    -- Hide the last installation's alias and scales until its identity matches.
+    if s.binding and s.binding~="" and
+       (not link.connected or s.binding~=link.user.."/"..link.site) then s={} end
     local function scale(k,default)
         local v=s[k]
         if type(v)=="number" and (v>=0.1 or (k=="solar" and v==0)) and v<=9999 then return v end

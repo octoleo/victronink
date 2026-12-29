@@ -2,14 +2,15 @@
 
 ## Direct reader 0.2.0
 
-Checked 29 December 2026. The automated tests exercise the app's Lua 5.5 entry points and modules with controlled clocks, network callbacks, storage, inputs and display operations. All account, installation and power values in the tests are synthetic.
+Checked 30 December 2026. The automated tests exercise the app's Lua 5.5 entry points and modules with controlled clocks, network callbacks, storage, inputs and display operations. All account, installation and power values in the tests are synthetic.
 
 | Check | Result |
 | --- | --- |
-| Direct reader | 20 tests passed, covering masked entry, header-only authentication, single and multiple sites, both input modes, offline data, clock rollover, sign-out, permission loss, storage failures, truncated replies and rate limits. |
+| Direct reader | 27 tests passed, including seven Studio configuration tests. The tests cover both input modes, single and multiple sites, header-only authentication, offline data, clock rollover, sign-out, permission loss, storage failures, truncated replies and rate limits. |
+| Studio configuration | The tests apply the declared substitution to temporary copies of the reader. They check automatic sign-in, invalid input, retry, site choice, wake, disconnect, replacement and removal. The configured token stays out of private files. The official X4 Pro preview reported `needs_configuration` for **VRM access token**. |
 | Data mapping | Lua assertions passed for aggregate versus phase values, charge and export signs, partial data, real zero versus unavailable, alarm precedence, timestamps and daily energy. Includes leap day and known midnight through 23-hour and 25-hour days. |
-| Layout | 42 recording-canvas frames passed bounds and command checks. Font measurements are approximate. |
-| Packaging | The international Studio MCP 0.1.30 local snapshot collected 11 source files and the icon without warnings. Both manifests passed its bundled JSON schema. English and Chinese keys match. |
+| Layout | 47 recording-canvas frames passed bounds and command checks. Font measurements are approximate. |
+| Packaging | The international Studio MCP 0.1.30 snapshot collected 11 source files, the icon and the separate configuration declaration without warnings. Both manifests passed its bundled JSON schema. English and Chinese keys match. |
 | Offline walkthrough | 25 frames, 87 on-screen links and 100 scene links passed. Chromium completed 16 transitions each at desktop and mobile widths. |
 | Optional hosted pilot | 52 service tests passed with SQLite and temporary PostgreSQL. Five tests passed with the original Lua pairing flow and FastAPI. Separate Lua retry, cache and revocation assertions passed. |
 

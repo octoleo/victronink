@@ -6,6 +6,10 @@ local ROOT="https://vrmapi.victronenergy.com/v2"
 local AUTH,CACHE="vrm-auth.json","vrm-readings.json"
 local BAD,STORAGE="Invalid VRM response","Check reader storage"
 local DENIED="VRM access denied"
+-- Studio replaces the marker in the running copy only. Unconfigured builds
+-- keep the reader's masked keyboard and its separate local credentials.
+local configured=("__APP_CONFIG_VRM_TOKEN__"):match("^%s*(.-)%s*$")
+if configured=="" or configured=="__APP_CONFIG_".."VRM_TOKEN__" then configured=nil end
 local function epoch(ctx)
     local t=ctx.clock:now()
     if t.valid then return t.epoch_sec end
@@ -35,17 +39,26 @@ end
 
 function L.open(ctx)
     local l=setmetatable({connected=false,busy=false},L)
+    -- Upgrades retain private files. Only resume the site and its readings
+    -- when they belong to the current credential, including on the lock screen.
+    if configured then
+        l.configId=ctx.hex:encode(ctx.hash:sha256(configured))
+    end
     local raw,reason=ctx.storage:read(AUTH)
     if not raw then
         if reason~="not_found" then l.err=STORAGE end
         return l
     end
     local auth=ctx.json:decode(raw)
-    if not object(ctx,auth) or not token(auth.key) or not V.id(auth.user) or not V.id(auth.site) then
+    if object(ctx,auth) then
+        if auth.configId~=l.configId then return l end
+        if configured and auth.paused then l.paused=true; return l end
+    end
+    if not object(ctx,auth) or not token(configured or auth.key) or not V.id(auth.user) or not V.id(auth.site) then
         l.err="Reconnect Victron"
         return l
     end
-    l.user,l.site,l.key,l.connected=V.id(auth.user),V.id(auth.site),auth.key,true
+    l.user,l.site,l.key,l.connected=V.id(auth.user),V.id(auth.site),configured or auth.key,true
     local data=ctx.storage:read(CACHE)
     local cache=data and ctx.json:decode(data)
     local binding=l.user.."/"..l.site
@@ -145,8 +158,15 @@ function L:cancel()
 end
 function L:disconnect(ctx,reason)
     self:cancel()
-    local removed=ctx.storage:remove(AUTH)
-    if not removed and not ctx.storage:write(AUTH,"{}") then self.err=STORAGE; return false end
+    if configured then
+        -- The installed Lua still contains the key. Require an explicit
+        -- reconnect after disconnect or revocation, even after a restart.
+        if not write(ctx,AUTH,{configId=self.configId,paused=true}) then self.err=STORAGE; return false end
+        self.paused=true
+    else
+        local removed=ctx.storage:remove(AUTH)
+        if not removed and not ctx.storage:write(AUTH,"{}") then self.err=STORAGE; return false end
+    end
     self.key,self.user,self.site,self.snapshot,self.connected=nil,nil,nil,nil,false
     self.last,self.delay,self.err,self.retryAt=nil,nil,reason,nil
     local removedCache=ctx.storage:remove(CACHE)
@@ -162,12 +182,12 @@ function L:discover(ctx,key,done)
     if ctx.lock or self.busy then return end
     if cooldown(ctx,self)>0 then self.err="VRM busy"; done(ctx); return end
     self.err,self.retryAt,self.retryKey=nil,nil,nil
-    if self.connected then key=self.key end
+    if self.connected then key=self.key elseif configured then key=configured end
     if not token(key) then self.err="Enter a valid VRM token"; done(ctx); return end
     local function fail(c,err)
         self.err=err
         -- Keep a manually entered key only in RAM after transient failures.
-        if not self.connected and not denied(err) and err~="No installations found" then
+        if not configured and not self.connected and not denied(err) and err~="No installations found" then
             self.retryKey=key
         end
         if self.connected and self.retryAt then
@@ -203,12 +223,13 @@ function L:select(ctx,index)
     local candidate=self.candidate
     if not choice or not candidate or self.busy or ctx.lock then return false end
     if self.site~=choice.id or self.user~=candidate.user then
-        if not ctx.storage:remove(CACHE) or not write(ctx,AUTH,{
-            key=candidate.key,user=candidate.user,site=choice.id
-        }) then self.err=STORAGE; return false end
+        local auth={user=candidate.user,site=choice.id,configId=self.configId}
+        if not configured then auth.key=candidate.key end
+        if not ctx.storage:remove(CACHE) or not write(ctx,AUTH,auth) then self.err=STORAGE; return false end
         self.snapshot,self.last,self.delay=nil,nil,nil
     end
     self.key,self.user,self.site=candidate.key,candidate.user,choice.id
+    self.paused=nil
     self.connected,self.sites,self.candidate,self.err=true,nil,nil,nil
     return true
 end

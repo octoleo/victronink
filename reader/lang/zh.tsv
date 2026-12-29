@@ -49,6 +49,10 @@ Choose	选择
 Connect VRM	连接 VRM
 Disconnect reader	断开阅读器
 VRM access token	VRM 访问令牌
+Studio	Studio
+Change the token in Studio.	请在 Studio 中更改令牌。
+Token supplied by Studio	令牌由 Studio 提供
+Clears readings. The app keeps the token.	清除读数。应用仍会保留令牌。
 On	已开启
 Off	已关闭
 Unset	未设置

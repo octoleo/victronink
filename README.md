@@ -2,16 +2,23 @@
 
 A read-only [Victron VRM](https://vrm.victronenergy.com/) dashboard for Xteink X4 Classic and X4 Pro. The 480 × 800 e-ink screen shows solar production, battery charge, grid flow, consumption and today's energy totals. Each card opens a detail view.
 
-**The default app in [reader](reader) talks directly to Victron over HTTPS.** Version 0.2.0 needs a VRM personal access token and Wi-Fi. It has no hosted service, preset account, embedded credentials or sample installation.
+**The default app in [reader](reader) talks directly to Victron over HTTPS.** Version 0.2.0 needs a VRM personal access token and Wi-Fi. There is no companion service to host. The source includes no credentials or sample installation.
 
 ## First connection
 
-1. On a trusted device, create a dedicated [VRM personal access token](https://vrm.victronenergy.com/access-tokens) for this reader. Limit its permissions to the access you need.
-2. On the reader choose **Enter VRM token**. Enter only the token in the masked field. Never enter your VRM password. Phone transfer and QR pairing are outside this build.
-3. The reader checks the account. A single installation opens automatically. For multiple installations, select by name and VRM ID. Use **Settings → Change installation** to switch later.
-4. To remove local access, choose **Settings → Disconnect reader** and confirm. Revoke the token in VRM separately, especially if the reader is lost or shared.
+1. On a trusted device, create a dedicated [VRM personal access token](https://vrm.victronenergy.com/access-tokens). Limit its permissions to the access you need.
+2. In the Studio preview, choose **Run** if **Configure before running** is closed. Paste just the token into **VRM access token** and choose **Save and run**. Leave out the word `Token`. Never enter your VRM password.
+3. A single installation opens automatically. For multiple installations, select by name and VRM ID. Use **Settings → Change installation** to switch later.
+4. To replace a rejected token, open **Run** again and update the field. Studio asks for a value separately when installing on a reader. To change it on an installed reader, reinstall with the new value.
 
-The app uses private XTApp storage on the reader for the token and selected IDs. The storage API provides no encryption guarantee. Protect the reader and its storage card. The token is never inserted into app source, URLs, diagnostic text, display preferences or the cached readings. Keep real tokens out of Studio, chat, Git and shared files.
+### Where the token goes
+
+- **Studio preview** remembers the value in this browser for the project. Requests pass through Studio's network proxy, including the authentication header. Use a trusted browser and a dedicated token you can revoke.
+- **Configured copies** contain the token in plain text in the generated Lua. Keep filled-in packages and test builds private. The [configuration declaration](reader/docs/studio.configuration.json) contains only a field definition and a marker. Studio leaves the source template unchanged. The app saves only a token fingerprint and account and site IDs for reconnection.
+- **Unconfigured builds** retain **Enter VRM token** on the reader. This fallback saves the typed token in private XTApp storage, which has no encryption guarantee. Protect the reader and its storage card.
+- **Settings → Disconnect reader** clears readings and stops automatic sign-in. It removes any manually stored token. A configured copy and Studio's browser settings still contain the configured token. Revoke the token in VRM to end access, especially if the reader is lost or shared.
+
+Keep tokens out of chat, Git, screenshots and shared files. The app never puts a token into URLs, diagnostic text, display preferences or cached readings.
 
 If upgrading from the hosted 0.1.0 pilot, disconnect it first to release the older server grant. The direct reader ignores the old credentials. The [optional hosted pilot](service/README.md) has a separate build and app ID.
 

@@ -1,5 +1,9 @@
 """Run the shipping XTApp entry points with synthetic VRM v2 HTTP responses."""
+import hashlib
 import json
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
@@ -79,6 +83,160 @@ class DirectReader(ReaderHost):
         self.account()
         self.power()
         self.daily()
+
+    def configure(self, value=TOKEN, **options):
+        """Run a disposable copy with the declared Studio string substitution."""
+        root = ROOT / "reader"
+        spec = json.loads((root / "docs/studio.configuration.json").read_text())
+        field, = spec["configurationFields"]
+        injection, = spec["configurationInjections"]
+        self.assertEqual(field["key"], "VRM_TOKEN")
+        self.assertEqual(field["label"], "VRM access token")
+        self.assertEqual(field["type"], "secret")
+        self.assertIs(field["required"], True)
+        self.assertNotIn("default", field)
+        self.assertEqual(injection["key"], field["key"])
+        marker = injection["marker"]
+        self.assertEqual(marker, "__APP_CONFIG_VRM_TOKEN__")
+        self.directory = Path(self.enterContext(TemporaryDirectory())) / "reader"
+        shutil.copytree(root, self.directory, ignore=shutil.ignore_patterns(".xtapp"))
+        target = self.directory / injection["file"]
+        source = target.read_text()
+        self.assertEqual(source.count(f'"{marker}"'), 1)
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        target.write_text(source.replace(marker, escaped, 1))
+        self.start(**options)
+        self.assertIsNone(self.g.prompt)
+        self.assertNotIn(TOKEN, str(self.labels))
+
+    def test_configured_autostart_resume_and_lock(self):
+        self.configure("  " + TOKEN + "  ")
+        self.expects("Connecting...", "Token supplied by Studio")
+        self.assertNotIn("Enter VRM token", self.labels)
+        self.account()
+        self.power()
+        self.daily()
+        self.expects("Home", "86%", "42.6 kWh")
+        self.assertNotIn(TOKEN, str(self.files))
+        self.assertEqual(json.loads(self.files[AUTH]), {
+            "configId": hashlib.sha256(TOKEN.encode()).hexdigest(), "user": 12, "site": 35})
+        self.start()
+        self.expects("Home", "8.40")
+        self.assertIsNone(self.g.job)
+        self.start(lock=True, epoch=EPOCH+60)
+        self.power(timestamp=EPOCH+60)
+        self.expects("Home", "86%")
+        self.assertNotIn(TOKEN, str(self.files))
+
+    def test_configured_classic_cancel_retry_and_select(self):
+        self.configure(touch=False)
+        cabin = {"idSite": 49, "name": "Cabin"}
+        self.account([HOME, cabin])
+        self.expects("Choose installation", "Cabin")
+        self.key("back")
+        self.assertNotIn(AUTH, self.files)
+        self.key("ok")
+        self.assertIsNone(self.g.prompt)
+        self.account([HOME, cabin])
+        self.key("down")
+        self.key("ok")
+        self.power(cabin)
+        self.daily(49)
+        self.start(touch=False)
+        self.expects("Cabin", "86%")
+        self.assertNotIn(TOKEN, str(self.files))
+
+    def test_configured_rejection_and_retry_no_keyboard(self):
+        self.configure()
+        self.request("/users/me")
+        self.respond({"errors": TOKEN}, status=401)
+        self.expects("Token rejected by VRM", "Change the token in Studio.", "Try again")
+        self.assertFalse(self.files)
+        self.tap(200, 520)
+        self.assertIsNone(self.g.prompt)
+        self.request("/users/me")
+        self.respond(ok=False, err="no_network")
+        self.expects("Reader offline")
+        self.tap(200, 520)
+        self.account()
+        self.power()
+        self.daily()
+        self.g.advance(60)
+        self.respond(status=403)
+        self.expects("VRM access denied")
+        self.start()
+        self.assertIsNone(self.g.job)
+        self.assertNotIn(CACHE, self.files)
+        self.assertNotIn(TOKEN, str(self.files))
+
+    def test_configured_disconnect_stays_disconnected(self):
+        self.configure()
+        self.account()
+        self.power()
+        self.daily()
+        self.tap(355, 742)
+        self.tap(150, 589)
+        self.expects("The app keeps the token.")
+        self.tap(360, 694)
+        self.assertNotIn(CACHE, self.files)
+        self.assertNotIn(TOKEN, str(self.files))
+        self.start(lock=True)
+        self.expects("Unlock to connect")
+        self.assertIsNone(self.g.job)
+        self.start()
+        self.expects("Connect VRM")
+        self.assertIsNone(self.g.job)
+        self.tap(200, 520)
+        self.request("/users/me")
+        self.assertIsNone(self.g.prompt)
+
+    def test_configured_token_replacement_and_removal_isolate_cache(self):
+        self.configure()
+        self.account()
+        self.power()
+        self.daily()
+        self.tap(355, 742)
+        self.g.answer = "Private alias"
+        self.tap(180, 250)
+        self.expects("Private alias")
+        replacement = 'another-token+"\\'
+        self.configure(replacement, lock=True, epoch=EPOCH+100)
+        self.assertNotIn("Home", self.labels)
+        self.assertIsNone(self.g.job)
+        self.start()
+        self.assertNotIn("Home", self.labels)
+        self.assertEqual(self.g.job.req.url, BASE + "/users/me")
+        self.assertEqual(self.g.job.req.headers["x-authorization"], "Token " + replacement)
+        self.respond(status=401)
+        self.assertNotIn("Home", self.labels)
+        self.assertNotIn(replacement, str(self.files))
+        self.tap(200, 605)
+        self.expects("Automatic", "Studio")
+        self.assertNotIn("Private alias", self.labels)
+        self.tap(150, 589)
+        self.expects("Change the token in Studio.")
+        self.assertIsNone(self.g.prompt)
+        self.configure("")
+        self.expects("Enter VRM token")
+        self.assertIsNone(self.g.job)
+        self.assertNotIn("Home", self.labels)
+
+    def test_configured_supersedes_manual_token(self):
+        self.paired()
+        self.configure()
+        self.assertNotIn("Home", self.labels)
+        self.account()
+        self.power()
+        self.daily()
+        self.assertNotIn(TOKEN, str(self.files))
+
+    def test_configured_invalid_paste_never_sent(self):
+        for value in ("Token " + TOKEN, "https://example.org", "x"*257):
+            with self.subTest(value=value):
+                self.configure(value)
+                self.expects("Enter a valid VRM token", "Change the token in Studio.")
+                self.assertIsNone(self.g.job)
+                self.assertFalse(self.files)
 
     def test_clean_start_masked_prompt_and_cancel(self):
         self.expects("Enter VRM token", "Never enter your VRM password")
