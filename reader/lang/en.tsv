@@ -47,11 +47,6 @@ Change installation	Change installation
 Choose	Choose
 Connect VRM	Connect VRM
 Disconnect reader	Disconnect reader
-VRM access token	VRM access token
-Studio	Studio
-Change the token in Studio.	Change the token in Studio.
-Token supplied by Studio	Token supplied by Studio
-Clears readings. The app keeps the token.	Clears readings. The app keeps the token.
 On	On
 Off	Off
 Unset	Unset
@@ -95,8 +90,6 @@ Read-only Victron dashboard	Read-only Victron dashboard
 Unlock to connect	Unlock to connect
 Waiting for readings	Waiting for readings
 Disconnect from Victron?	Disconnect from Victron?
-This removes the saved token and readings.	This removes the saved token and readings.
-Revoke the token separately in VRM.	Revoke the token separately in VRM.
 Disconnect	Disconnect
 Enter 0.1 to 9999 kW	Enter 0.1 to 9999 kW
 Check reader storage	Check reader storage
@@ -111,12 +104,6 @@ Network unavailable	Network unavailable
 Network busy	Network busy
 Cannot save readings	Cannot save readings
 Connect your installation	Connect your installation
-Create a personal token in VRM	Create a personal token in VRM
-Enter the token on this reader	Enter the token on this reader
-Choose your VRM installation	Choose your VRM installation
-Never enter your VRM password.	Never enter your VRM password.
-Enter VRM token	Enter VRM token
-Your token is saved on this reader.	Your token is saved on this reader.
 Invalid VRM response	Invalid VRM response
 VRM response too large	VRM response too large
 VRM access denied	VRM access denied
@@ -124,4 +111,35 @@ Cannot reach VRM	Cannot reach VRM
 Token rejected by VRM	Token rejected by VRM
 VRM busy	VRM busy
 VRM unavailable	VRM unavailable
-Enter a valid VRM token	Enter a valid VRM token
+Stay signed in	Stay signed in
+Setup instructions	Setup instructions
+The app owner sets this up once.	The app owner sets this up once.
+This build needs a registered callback.	This build needs a registered callback.
+Have your phone ready.	Have your phone ready.
+Stay signed in on this reader	Stay signed in on this reader
+Sign out when you leave	Sign out when you leave
+Show QR code	Show QR code
+New code	New code
+Scan with your phone	Scan with your phone
+Scan the QR code with your phone	Scan the QR code with your phone
+Check this code on your phone.	Check this code on your phone.
+Sign in to Victron and approve access.	Sign in to Victron and approve access.
+Sign in to Victron	Sign in to Victron
+Approve read-only access	Approve read-only access
+Minutes left	Minutes left
+Creating QR code...	Creating QR code...
+Finishing sign-in...	Finishing sign-in...
+Access declined	Access declined
+Pairing setup pending	Pairing setup pending
+Invalid login response	Invalid login response
+Sign in again	Sign in again
+Victron login failed	Victron login failed
+Unexpected access permissions	Unexpected access permissions
+Cannot start login	Cannot start login
+QR code expired	QR code expired
+Cannot create QR code	Cannot create QR code
+Retrying connection	Retrying connection
+Check access in VRM	Check access in VRM
+Renewing login	Renewing login
+Removes your login and saved readings.	Removes your login and saved readings.
+Also requests revocation from Victron.	Also requests revocation from Victron.

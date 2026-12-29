@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "victronink",
+  "main": "src/index.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "PAIRS", "class_name": "Pairing" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pairing"] }],
+  "ratelimits": [
+    { "name": "STARTS", "namespace_id": "86247101", "simple": { "limit": 12, "period": 60 } },
+    { "name": "REQUESTS", "namespace_id": "86247102", "simple": { "limit": 120, "period": 60 } }
+  ]
+}

@@ -1,5 +1,5 @@
 -- Exercise the reader's REST adapter without a network, token or device clock.
-package.path="reader/?.lua;"..package.path
+package.path="legacy/?.lua;"..package.path
 local vrm=require("lib.vrm")
 local null={} -- ctx.json.null is a distinct, truthy value in the XTApp host.
 local function row(code,value,stamp)

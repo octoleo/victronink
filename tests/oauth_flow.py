@@ -1,0 +1,358 @@
+"""Exercise the shipping QR reader against isolated OAuth and MCP replies."""
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from urllib.parse import parse_qs
+
+from reader_host import ROOT, ReaderHost
+
+ORIGIN = "https://victronink.example.test"
+VIC = "https://mcp.victronenergy.com"
+CLIENT = "reader-test"
+SESSION = "X" * 43
+LOGIN, CACHE = "victron-login.bin", "victron-data.bin"
+TOKEN = dict(access_token="synthetic-access", refresh_token="synthetic-renew", token_type="Bearer",
+             expires_in=3600, scope="vrm:read")
+HOME = {"name": "Home", "id_site": 35}
+CABIN = {"name": "Cabin", "id_site": 12}
+CODE = "one+use/only="
+
+
+def challenge(s):
+    return urlsafe_b64encode(sha256(s.encode()).digest()).decode().rstrip("=")
+
+
+class OAuthBase(ReaderHost):
+    epoch = 1709210096
+
+    def setUp(self):
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory())) / "reader"
+        shutil.copytree(ROOT / "reader", self.directory, ignore=shutil.ignore_patterns(".xtapp"))
+        self.configure()
+        super().setUp()
+
+    def configure(self, origin=ORIGIN, client=CLIENT):
+        mod = f'return {{origin="{origin}",client_id="{client}"}}' if origin else "return {}"
+        (self.directory / "lib/deployment.lua").write_text(mod)
+
+    def req(self, url):
+        self.assertIsNotNone(self.g.job, (url, self.labels))
+        req = self.g.job.req
+        self.assertEqual((req.url, req.method), (url, "POST"))
+        if url.startswith(ORIGIN):
+            self.assertIsNone(req.headers.authorization)
+            self.assertIn("Victronink/", req.headers["user-agent"])
+            for private in ("synthetic-access", "synthetic-renew", "code_verifier"):
+                self.assertNotIn(private, req.body)
+        return req
+
+    def respond(self, data=None, status=200, headers=None, **kwargs):
+        body = data if isinstance(data, str) else json.dumps(data)
+        res = dict(status=status, body=body, ok=True, headers=self.vm.table_from(headers or {}),
+                   bytes=len(body.encode()))
+        res.update(kwargs)
+        self.g.reply(self.vm.table_from(res))
+        self.draw()
+        self.assertNotIn(TOKEN["access_token"], str(self.labels) + str(self.files))
+        self.assertNotIn(TOKEN["refresh_token"], str(self.labels) + str(self.files))
+
+    def pair(self):
+        self.key("ok")
+        return json.loads(self.req(ORIGIN + "/pair").body)
+
+    def scan(self, **changes):
+        self.challenges = self.pair()
+        self.assertEqual(self.challenges["client_id"], CLIENT)
+        p = dict(id=SESSION, phone_url=ORIGIN + "/p/" + SESSION, expires_in=600, match_code="001234")
+        self.respond(dict(p, **changes), 201)
+
+    def poll(self, seconds=4):
+        self.g.advance(seconds)
+        data = json.loads(self.req(ORIGIN + "/poll").body)
+        self.assertEqual(challenge(data["poll_secret"]), self.challenges["poll_challenge"])
+        return data
+
+    def approval(self):
+        self.scan()
+        self.assertEqual(self.g.qr, ORIGIN + "/p/" + SESSION)
+        self.expects("001 234", "Scan with your phone")
+        self.assertEqual(self.poll()["id"], SESSION)
+        self.respond({}, 202)
+        self.poll()
+        self.respond({"code": CODE})
+        self.assertIsNone(self.g.qr)
+        self.assertFalse(self.files)
+        self.check_exchange()
+
+    def check_exchange(self):
+        form = parse_qs(self.req(VIC + "/token").body)
+        verifier, = form.pop("code_verifier")
+        self.assertEqual(challenge(verifier), self.challenges["code_challenge"])
+        self.assertEqual(form, {"client_id": [CLIENT], "grant_type": ["authorization_code"],
+                                "resource": [VIC + "/mcp"], "code": [CODE],
+                                "redirect_uri": [ORIGIN + "/oauth/callback"]})
+
+    def rpc(self, method, data=None, access=TOKEN["access_token"], **opts):
+        req = self.req(VIC + "/mcp")
+        self.assertEqual(req.headers.authorization, "Bearer " + access)
+        body = json.loads(req.body)
+        if method == "initialize":
+            self.assertEqual(body["method"], method)
+            self.respond({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-11-25"}},
+                         headers={"mcp-session-id": "synthetic-session"})
+            notice = self.req(VIC + "/mcp")
+            self.assertEqual(json.loads(notice.body)["method"], "notifications/initialized")
+            self.respond("", 202)
+            return
+        self.assertEqual(body["params"]["name"], method)
+        self.assertEqual(req.headers["mcp-session-id"], "synthetic-session")
+        self.respond({"jsonrpc": "2.0", "id": body["id"], "result": {"structuredContent": data}}, **opts)
+
+    def sites(self, sites=None, token=TOKEN):
+        self.respond(token)
+        self.rpc("initialize")
+        self.rpc("list_installations", {"installations": [HOME] if sites is None else sites})
+
+    def readings(self, site=HOME, daily=True, access=TOKEN["access_token"]):
+        self.rpc("get_live_status", {"id_site": site["id_site"], "pv_power_w": 8400,
+                 "grid_power_w": -4800, "battery_soc_percent": 86, "ac_loads_w": 2400,
+                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}}, access=access)
+        if daily:
+            self.rpc("get_energy_stats", {"id_site": site["id_site"], "kind": "energy", "interval": "days",
+                     "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
+                     "end": {"time_utc": "2024-02-29T12:34:56Z"},
+                     "summary_kwh": {"solar_production": 42.6, "consumption": 17.8}}, access=access)
+        self.assertIsNone(self.g.job)
+        self.expects(site["name"], "8.40", "86%", "42.6 kWh")
+
+    def paired(self, **changes):
+        self.approval()
+        self.sites(token=dict(TOKEN, **changes))
+        self.readings()
+
+
+class OAuthTests(OAuthBase):
+    def test_no_setup_no_keys_and_no_network(self):
+        self.configure(None)
+        self.start()
+        self.expects("Pairing setup pending")
+        self.tap(200, 521)
+        self.expects("The app owner sets this up once.")
+        self.key("back")
+        self.assertIsNone(self.g.job)
+        self.assertIsNone(self.g.prompt)
+        self.assertFalse((self.directory / "docs/studio.configuration.json").exists())
+        for path in self.directory.rglob("*.lua"):
+            for forbidden in ("VRM_TOKEN", "vrmapi.victronenergy.com", "client_secret", "ctx.log:"):
+                self.assertNotIn(forbidden, path.read_text(), path)
+
+    def test_direct_access_resume_and_lock(self):
+        self.expects("Show QR code")
+        self.paired()
+        self.assertIn(LOGIN, self.files)
+        self.assertIn(CACHE, self.files)
+        self.start(lock=True, net=False)
+        self.expects("8.40", "86%")
+        self.start(lock=True, epoch=self.epoch+68)
+        self.rpc("initialize")
+        self.readings(daily=False)
+        self.start(epoch=self.epoch+68)
+        self.assertIsNone(self.g.job)
+        self.expects("Home", "42.6 kWh")
+        self.g.advance(60)
+        self.rpc("initialize")
+        self.readings(daily=False)
+        self.assertIsNone(self.g.prompt)
+
+    def test_qr_rejects_modified_destination_or_invalid_session(self):
+        for changes in ({"phone_url": "https://wrong.test/p/" + SESSION},
+                        {"expires_in": 601}, {"match_code": "notnum"}, {"id": "wrong"}):
+            self.scan(**changes)
+            self.expects("Invalid login response")
+            self.assertIsNone(self.g.qr)
+            self.assertIsNone(self.g.job)
+
+    def test_cancel_and_ignore_late_replies(self):
+        self.scan()
+        self.poll()
+        cb = self.g.job.cb
+        self.tap(180, 733)
+        self.assertIsNone(self.g.qr)
+        self.req(ORIGIN + "/cancel")
+        self.respond("", 204)
+        cb(self.g.ctx, self.vm.table_from({"ok": True}))
+        self.g.advance(650)
+        self.assertIsNone(self.g.job)
+        self.assertFalse(self.files)
+        self.expects("Show QR code")
+
+    def test_denied_retry_and_local_expiry(self):
+        self.scan()
+        self.poll()
+        self.respond({}, 403)
+        self.expects("Access declined")
+        self.scan(expires_in=6)
+        self.poll()
+        self.respond({}, 202)
+        self.g.advance(2)
+        self.draw()
+        self.expects("New code", "QR code expired")
+        self.assertIsNone(self.g.qr)
+        self.assertFalse(self.files)
+
+    def test_transient_poll_timeout_then_success(self):
+        self.scan()
+        self.poll()
+        self.respond(ok=False, err="timeout", status=0)
+        self.poll(8)
+        self.respond({"code": CODE})
+        self.check_exchange()
+
+    def test_access_scope_and_malformed_credentials(self):
+        for field, val in (("scope","vrm:read vrm:write"), ("expires_in", 0), ("token_type","Other"),
+                           ("refresh_token",None), ("access_token","test\ninjection")):
+            self.start()
+            self.approval()
+            self.respond(dict(TOKEN, **{field: val}))
+            self.assertIsNone(self.g.job)
+            self.assertFalse(self.files)
+
+    def test_classic_site_selection_switch_and_cancel(self):
+        self.start(touch=False)
+        self.approval()
+        self.sites([HOME, CABIN])
+        self.assertFalse(self.files)
+        self.key("down")
+        self.key("ok")
+        self.readings(CABIN)
+        self.tap(355, 742)
+        self.tap(165, 521)
+        self.rpc("list_installations", {"installations": [HOME, CABIN]})
+        self.key("back")
+        self.key("back")
+        self.expects("Cabin")
+        self.tap(355, 742)
+        self.tap(165, 521)
+        self.rpc("initialize")
+        self.rpc("list_installations", {"installations": [HOME, CABIN]})
+        self.key("ok")
+        self.readings()
+
+    def test_automatic_renewal_and_rotated_refresh(self):
+        self.paired(expires_in=80)
+        self.g.advance(60)
+        form = parse_qs(self.req(VIC + "/token").body)
+        self.assertEqual(form, {"client_id":[CLIENT], "grant_type":["refresh_token"],
+                                "resource":[VIC + "/mcp"], "refresh_token":["synthetic-renew"]})
+        self.respond(dict(TOKEN, access_token="rotated", refresh_token="next", expires_in=90))
+        self.rpc("initialize", access="rotated")
+        self.readings(daily=False, access="rotated")
+        self.start(lock=True, epoch=self.epoch+128)
+        self.assertEqual(parse_qs(self.req(VIC + "/token").body)["refresh_token"], ["next"])
+        self.respond({"error":"invalid_grant"},400)
+        self.assertNotIn(LOGIN,self.files)
+        self.assertNotIn(CACHE,self.files)
+        self.expects("Unlock to connect")
+
+    def test_unauthorized_retries_once_and_rejects_invalid_grant(self):
+        self.paired()
+        self.g.advance(60)
+        self.respond({},401)
+        self.req(VIC + "/token")
+        self.respond({k:v for k,v in TOKEN.items() if k!="refresh_token"})
+        self.rpc("initialize")
+        self.respond({},401)
+        self.assertIsNone(self.g.job)
+        self.assertNotIn(LOGIN, self.files)
+        self.expects("Sign in again")
+
+    def test_no_login_saved_when_switched_off(self):
+        self.tap(150,609)
+        self.tap(150,590)
+        self.key("back")
+        self.paired()
+        self.assertNotIn(LOGIN, self.files)
+        self.assertNotIn(CACHE, self.files)
+        self.assertFalse(self.files)
+        self.start()
+        self.expects("Show QR code")
+        self.assertIsNone(self.g.job)
+
+    def test_corrupt_storage_and_worker_change(self):
+        self.paired()
+        old=self.files[LOGIN]
+        self.files[LOGIN]=old[:-2]+"ab" if old[-2:]!="ab" else old[:-2]+"ff"
+        self.start()
+        self.expects("Sign in again")
+        self.files[LOGIN]=old
+        self.configure(client="different")
+        self.start()
+        self.expects("Sign in again")
+        self.assertIsNone(self.g.job)
+
+    def test_temporary_storage_failure_during_renewal(self):
+        self.paired(expires_in=80)
+        old = self.files[LOGIN]
+        self.g.advance(60)
+        self.vm.execute('put=ctx.storage.write; ctx.storage.write=function(_,k,...) '
+                        'if k=="victron-login.bin" then return nil,"io_error" end '
+                        'return put(ctx.storage,k,...) end')
+        self.respond(dict(TOKEN, refresh_token="replacement"))
+        self.expects("Check reader storage")
+        self.assertEqual(old, self.files[LOGIN])
+        self.vm.execute('ctx.storage.write=put')
+        self.g.advance(60)
+        self.assertNotEqual(old, self.files[LOGIN])
+        self.rpc("initialize")
+        self.readings(daily=False)
+
+    def test_explicit_permission_loss_hides_readings(self):
+        self.paired()
+        self.g.advance(60)
+        self.respond({},403)
+        self.assertFalse(self.files)
+        self.expects("VRM access denied", "Show QR code")
+
+    def test_retry_after_and_cache_survive_restart(self):
+        self.paired()
+        self.g.advance(60)
+        self.respond({},429,{"retry-after":"300"})
+        self.start(epoch=self.epoch+367)
+        self.expects("VRM busy","Home")
+        self.assertIsNone(self.g.job)
+        self.g.advance(1)
+        self.rpc("initialize")
+        self.readings(daily=False)
+
+    def test_chinese_and_english_labels(self):
+        def keys(locale):
+            return [s.split("\t")[0] for s in (self.directory / "lang" / (locale+".tsv")).read_text().splitlines()]
+        self.assertEqual(keys("zh"), keys("en"))
+        self.start(locale="zh",touch=False)
+        self.expects("显示二维码")
+        self.scan()
+        self.expects("请使用手机扫码")
+        self.key("back")
+        self.req(ORIGIN + "/cancel")
+
+    def test_disconnect_wipes_even_if_revoke_fails(self):
+        self.paired()
+        self.tap(355,742)
+        self.tap(100,591)
+        self.tap(345,698)
+        self.assertFalse(self.files)
+        req=self.req(VIC + "/revoke")
+        self.assertEqual(parse_qs(req.body)["token"],["synthetic-renew"])
+        self.respond({},503)
+        self.expects("Check access in VRM")
+        self.start()
+        self.assertIsNone(self.g.job)
+        self.expects("Show QR code")
+
+
+if __name__ == "__main__":
+    unittest.main()

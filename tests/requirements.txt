@@ -1,1 +1,2 @@
 lupa==2.9
+cryptography==51.0.1

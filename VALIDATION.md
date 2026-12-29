@@ -1,6 +1,20 @@
 # Victronink validation
 
-## Direct reader 0.2.0
+## QR reader 0.3.0
+
+The reader tests exercise the actual Lua entry points with synthetic credentials and power data. The cross-component test drives the Lua reader, a phone form and the production Worker in local workerd with SQLite. Victron’s consent page, code, grant, refresh and MCP replies are simulated. Test credentials only exist in test harnesses.
+
+| Check | Coverage |
+| --- | --- |
+| Phone login | QR origin, matching digits, browser binding, denial, retries, timeouts, cancelled and concurrent polls, replay prevention, expiry and cleanup |
+| Registration | Exact callback and public client, read-only scope, grants, refusal of secrets and incomplete metadata, offline reader configuration |
+| Reader | Classic and Pro, English and Chinese, installation selection, optional persistence, encrypted files, scoped cache, lock wake, refresh rotation, revocation and storage faults |
+| Transport | JSON and finite SSE, session reinitialization, bounded paging, timestamps, missing fields, local-day totals and backoff |
+| Deployment | Wrangler dry run and local tests only. No registered hostname or live VRM consent is implied. |
+
+Before release, confirm the exact callback with Victron, test phone approval on iPhone and Android, verify grant renewal and compare live measurements with VRM on both readers. Check the Cloudflare hostname from a physical reader, including HTTPS, headers, time budget and battery use. Test a revoked grant and a dropped Wi-Fi connection. The host supports one request at a time and retains at most 128 KiB of each response.
+
+## Historical token reader 0.2.0
 
 Checked 30 December 2026. The automated tests exercise the app's Lua 5.5 entry points and modules with controlled clocks, network callbacks, storage, inputs and display operations. All account, installation and power values in the tests are synthetic.
 
@@ -16,7 +30,7 @@ Checked 30 December 2026. The automated tests exercise the app's Lua 5.5 entry p
 
 Run `python test.py --reader` for the direct app or follow [the full test instructions](README.md#studio-and-tests) for both builds. The [walkthrough checks](review/README.md) run separately.
 
-## External checks and limits
+### Historical REST checks and limits
 
 - Reviewed the [VRM API](https://vrm-api-docs.victronenergy.com/) schemas for users, installation summaries and stats. A credential-free GET to `/v2/users/me` returned HTTP 401. That response was processed by the reader harness and left no credential on disk. Authenticated REST calls are simulated. No real personal token was used.
 - A real installation may report only a subset of the extended measurements. The reader understands VRM's aggregate power values and supported per-phase codes. It leaves unavailable readings blank. The latest report time describes the installation as a whole.

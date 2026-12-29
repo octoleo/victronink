@@ -47,11 +47,6 @@ Change installation	切换站点
 Choose	选择
 Connect VRM	连接 VRM
 Disconnect reader	断开阅读器
-VRM access token	VRM 访问令牌
-Studio	Studio
-Change the token in Studio.	请在 Studio 中更改令牌。
-Token supplied by Studio	令牌由 Studio 提供
-Clears readings. The app keeps the token.	清除读数。应用仍会保留令牌。
 On	已开启
 Off	已关闭
 Unset	未设置
@@ -95,8 +90,6 @@ Read-only Victron dashboard	Victron 只读仪表板
 Unlock to connect	解锁以连接
 Waiting for readings	正在等待数据
 Disconnect from Victron?	断开与 Victron 的连接？
-This removes the saved token and readings.	这将删除本机保存的令牌和数据。
-Revoke the token separately in VRM.	请另行在 VRM 中撤销该令牌。
 Disconnect	断开连接
 Enter 0.1 to 9999 kW	请输入 0.1 至 9999 千瓦
 Check reader storage	请检查阅读器存储
@@ -111,12 +104,6 @@ Network unavailable	网络不可用
 Network busy	网络繁忙
 Cannot save readings	无法保存读数
 Connect your installation	连接您的站点
-Create a personal token in VRM	在 VRM 中创建个人访问令牌
-Enter the token on this reader	在此阅读器上输入令牌
-Choose your VRM installation	选择您的 VRM 站点
-Never enter your VRM password.	切勿输入 VRM 密码。
-Enter VRM token	输入 VRM 令牌
-Your token is saved on this reader.	令牌将保存在此阅读器上。
 Invalid VRM response	VRM 响应无效
 VRM response too large	VRM 响应过大
 VRM access denied	VRM 拒绝访问
@@ -124,4 +111,35 @@ Cannot reach VRM	无法连接 VRM
 Token rejected by VRM	VRM 拒绝了此令牌
 VRM busy	VRM 繁忙
 VRM unavailable	VRM 不可用
-Enter a valid VRM token	请输入有效的 VRM 令牌
+Stay signed in	保持登录
+Setup instructions	设置说明
+The app owner sets this up once.	由应用所有者完成一次设置即可。
+This build needs a registered callback.	此版本需要已注册的回调地址。
+Have your phone ready.	请准备好手机。
+Stay signed in on this reader	在此阅读器上保持登录
+Sign out when you leave	离开应用时退出登录
+Show QR code	显示二维码
+New code	获取新二维码
+Scan with your phone	请使用手机扫码
+Scan the QR code with your phone	请使用手机扫描二维码
+Check this code on your phone.	请核对手机上显示的验证码。
+Sign in to Victron and approve access.	登录 Victron 并授权访问。
+Sign in to Victron	登录 Victron
+Approve read-only access	授予只读权限
+Minutes left	剩余分钟
+Creating QR code...	正在生成二维码…
+Finishing sign-in...	正在完成登录…
+Access declined	已拒绝授权
+Pairing setup pending	等待配对服务配置
+Invalid login response	登录响应无效
+Sign in again	请重新登录
+Victron login failed	Victron 登录失败
+Unexpected access permissions	授权范围不符
+Cannot start login	无法开始登录
+QR code expired	二维码已过期
+Cannot create QR code	无法生成二维码
+Retrying connection	正在重新连接
+Check access in VRM	请在 VRM 中检查授权
+Renewing login	正在更新登录凭据
+Removes your login and saved readings.	将移除您的登录信息和保存的读数。
+Also requests revocation from Victron.	同时向 Victron 请求撤销授权。

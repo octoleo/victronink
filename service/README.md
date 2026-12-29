@@ -1,6 +1,6 @@
 # Optional hosted victronink pilot
 
-The [default reader](../reader) connects directly to VRM. It does not need this service. Use the steps below only for the alternate OAuth pairing flow.
+The [default reader](../reader) uses the [Cloudflare Worker](../worker) during sign-in, then connects directly to Victron MCP. It does not need this pilot service. Use the steps below only for the alternate OAuth pairing flow.
 
 To build the paired reader after configuring the service, run `python prepare_reader.py "$ENERGY_ORIGIN" pilot-reader` from the repository root. Open the generated `pilot-reader` directory in Studio. The [pilot source](pilot) is an overlay that uses the shared dashboard renderer and icon. The build pins the public service address. It never requires a VRM token on the reader.
 

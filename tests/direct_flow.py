@@ -1,14 +1,18 @@
-"""Run the shipping XTApp entry points with synthetic VRM v2 HTTP responses."""
+"""Run the legacy XTApp entry points with synthetic VRM v2 HTTP responses."""
 import hashlib
 import json
 from pathlib import Path
 import shutil
 import struct
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from reader_host import ReaderHost, ROOT
+
+sys.path.insert(0, str(ROOT))
+from legacy.build import build
 
 TOKEN = "synthetic-fixture.1234_+/=-"
 BASE = "https://vrmapi.victronenergy.com/v2"
@@ -40,6 +44,11 @@ def live(site=HOME, timestamp=EPOCH, **fields):
 class DirectReader(ReaderHost):
     epoch = EPOCH
     answer = TOKEN
+
+    def setUp(self):
+        self.base = self.directory = Path(self.enterContext(TemporaryDirectory())) / "reader"
+        build(self.base)
+        super().setUp()
 
     def request(self, path, **query):
         self.assertIsNotNone(self.g.job, (path, self.labels))
@@ -107,7 +116,7 @@ class DirectReader(ReaderHost):
 
     def configure(self, value=TOKEN, **options):
         """Run a disposable copy with the declared Studio string substitution."""
-        root = ROOT / "reader"
+        root = self.base
         spec = json.loads((root / "docs/studio.configuration.json").read_text())
         field, = spec["configurationFields"]
         injection, = spec["configurationInjections"]
@@ -563,11 +572,11 @@ class DirectReader(ReaderHost):
         self.assertIsNone(self.g.job)
 
     def test_only_reader_contains_direct_runtime(self):
-        for path in (ROOT / "reader").rglob("*.lua"):
+        for path in self.base.rglob("*.lua"):
             source = path.read_text()
             for forbidden in (TOKEN, "/v1/pairings", "Service HTTPS origin", "ctx.log:", "Bearer "):
                 self.assertNotIn(forbidden, source, path)
-        self.assertEqual(json.loads((ROOT / "reader/manifest.json").read_text())["permissions"], ["net"])
+        self.assertEqual(json.loads((self.base / "manifest.json").read_text())["permissions"], ["net"])
 
 
 if __name__ == "__main__":

@@ -68,3 +68,30 @@ function key(k)
     return a
 end
 function reply(res) local cb=assert(job).cb; job=nil; cb(ctx,res) end
+
+-- Pass binary strings across Lupa's UTF-8 boundary as hex in the test harness.
+local function hex(s) return ctx.hex:encode(s) end
+local function unhex(s)
+    if s then return (s:gsub("%x%x",function(h) return string.char(tonumber(h,16)) end)) end
+end
+ctx.random={bytes=function(_,n) return random_bytes(n) end}
+ctx.base64={encode=function(_,raw,opts) return b64(hex(raw),opts and opts.url) end}
+ctx.url={query=function(_,t) return query(t) end}
+ctx.device.id_for_app="0123456789abcdef0123456789abcdef"
+ctx.crypto={
+    aes_gcm_encrypt=function(_,key,iv,plain,aad)
+        return encrypt(hex(key),hex(iv),plain,aad)
+    end,
+    aes_gcm_decrypt=function(_,key,iv,cipher,aad)
+        return decrypt(hex(key),hex(iv),hex(cipher),aad)
+    end,
+}
+local get,put=ctx.storage.read,ctx.storage.write
+function ctx.storage:read(name)
+    local data,why=get(self,name)
+    if name:match("%.bin$") then return unhex(data),why end
+    return data,why
+end
+function ctx.storage:write(name,data)
+    return put(self,name,name:match("%.bin$") and hex(data) or data)
+end

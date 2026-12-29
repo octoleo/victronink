@@ -20,3 +20,5 @@ dist/
 vrm-auth.json
 vrm-display.json
 vrm-readings.json
+victron-login.bin
+victron-data.bin

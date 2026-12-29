@@ -1,5 +1,10 @@
 """Shared offline Lua host for the direct VRM reader and hosted pairing pilot."""
+import base64
 import hashlib
+import secrets
+from urllib.parse import urlencode, quote
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
 import json
 from pathlib import Path
 import unittest
@@ -36,6 +41,20 @@ class ReaderHost(unittest.TestCase):
         g.has_asset = lambda key: (self.directory / "assets" / (key + ".png")).is_file()
         g.sha256 = lambda s: hashlib.sha256(s.encode()).digest()
         g.null = object()
+        g.random_bytes = secrets.token_bytes
+        g.b64 = lambda data, url: (base64.urlsafe_b64encode(bytes.fromhex(data)).rstrip(b"=")
+                                   if url else base64.b64encode(bytes.fromhex(data))).decode()
+        g.query = lambda table: urlencode(sorted(table.items()), quote_via=quote)
+        g.encrypt = lambda k, iv, plain, aad: AESGCM(bytes.fromhex(k)).encrypt(
+            bytes.fromhex(iv), plain.encode(), aad.encode())
+
+        def decrypt(key, iv, ciphertext, aad):
+            try:
+                return AESGCM(bytes.fromhex(key)).decrypt(bytes.fromhex(iv), bytes.fromhex(ciphertext), aad.encode())
+            except InvalidTag:
+                return None
+
+        g.decrypt = decrypt
 
         def cast(x):
             if x is None:

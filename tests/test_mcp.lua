@@ -1,0 +1,235 @@
+-- Synthetic Victron replies. The integration tests exercise the real JSON codec.
+package.path="reader/?.lua;"..package.path
+local M,E=require("lib.mcp"),require("lib.energy")
+local null={}
+local sec,ms=1709210096,0
+local sent,job,reply,docs,seq
+local ctx={
+    json={null=null,encode=function(_,v) sent=v; return "encoded" end,
+        decode=function(_,s) return docs[s] end},
+    clock={now=function() return {valid=true,epoch_sec=sec} end,
+        millis=function() return ms end},
+    net={request=function(_,req,cb)
+        assert(not job,"overlapping HTTP requests")
+        assert(req.url=="https://mcp.victronenergy.com/mcp" and req.method=="POST")
+        assert(req.headers.authorization=="Bearer simulated")
+        assert(req.headers.accept=="application/json, text/event-stream")
+        assert(req.headers["content-type"]=="application/json")
+        assert(not req.body:find("simulated",1,true))
+        job={req=req,cb=cb}
+        return job
+    end}
+}
+local site={id=42,name="Test house"}
+local live={id_site=42,data_time={time_utc="2024-02-29T12:34:56Z"},grid_power_w=-3200,
+    battery_soc_percent=0,battery_power_w=-150,battery_current_a=-3,pv_power_w=4200,
+    battery_voltage_v=50,ac_loads_w=1150,system_state="  Inverting\n ",battery_state="discharging",
+    dc_system_w=null,attributes={{secret="omit"}},pv_ac_w=15,has_alarm=false}
+local daily={id_site=42,kind="energy",interval="days",timezone="Africa/Johannesburg",
+    start={time_utc="2024-02-28T22:00:00Z",time_local="2024-02-29T00:00:00+02:00"},
+    ["end"]={time_utc="2024-02-29T12:34:56Z",time_local="2024-02-29T14:34:56+02:00"},
+    summary_kwh={solar_production=15.5,consumption=9,grid_import=0,grid_export=6.5},
+    totals={{code="Pb",kwh=500}}}
+local function copy(t,values)
+    local a={}
+    for k,v in pairs(t) do a[k]=v end
+    for k,v in pairs(values) do a[k]=v end
+    return a
+end
+
+local snapshot=assert(E.live(ctx,live,"grant",site))
+assert(snapshot.site.id==42 and snapshot.binding_revision=="grant/42")
+assert(snapshot.source.timestamp==1709210096 and snapshot.source.latest_value_at==live.data_time.time_utc)
+assert(snapshot.metrics.battery_soc_percent.value==0 and snapshot.metrics.grid_power_w.value==-3200)
+assert(snapshot.metrics.ac_loads_w.value==1150 and snapshot.metrics.battery_power_w.value==-150)
+assert(snapshot.states.system_state=="Inverting" and snapshot.states.battery_state=="discharging")
+assert(not snapshot.metrics.dc_system_w and not snapshot.metrics.pv_ac_w and not snapshot.states.has_alarm)
+assert(not snapshot.attributes and not snapshot.site.portal_id)
+assert(E.age(snapshot,sec+60)==60 and E.age(snapshot,sec-1)==nil)
+assert(E.valid(snapshot,42) and not E.valid(snapshot,78) and not E.valid({},42))
+assert(not E.live(ctx,copy(live,{id_site=41}),"grant",site))
+assert(not E.live(ctx,copy(live,{id_site="42"}),"grant",site))
+for _,v in ipairs({false,"100",0/0,math.huge}) do
+    assert(not E.live(ctx,copy(live,{grid_power_w=v}),"grant",site))
+end
+for _,v in ipairs({"2023-02-29T12:00:00Z","2024-03-01T24:00:00Z","2024-04-31T01:01:01Z",
+        "2024-02-29 14:00:00","2024-02-29T14:00:00+02:00","2024-02-29T00:00:00Zextra",false}) do
+    assert(not E.live(ctx,copy(live,{data_time={time_utc=v}}),"grant",site))
+end
+local unknown=assert(E.live(ctx,copy(live,{data_time=null,battery_soc_percent=101}),"grant",site))
+assert(not unknown.metrics.battery_soc_percent and not E.age(unknown,sec))
+local msTime={time_utc="2024-02-29T12:34:56.123+00:00"}
+assert(E.live(ctx,copy(live,{data_time=msTime}),"grant",site).source.timestamp==sec)
+assert(E.id(1)==1 and E.id(2147483647)==2147483647)
+for _,v in ipairs({null,true,0,-5,1.1,0/0,math.huge,2147483648,"12"}) do assert(not E.id(v)) end
+
+snapshot.today=assert(E.today(ctx,daily,42,sec))
+local t=snapshot.today
+assert(t.to_grid_kwh==6.5 and t.from_grid_kwh==0 and t.consumed_kwh==9 and t.solar_kwh==15.5)
+assert(t.day==1709157600 and t.expires_epoch==1709244000 and t.updated_at==live.data_time.time_utc)
+assert(E.valid(snapshot,42))
+assert(not E.today(ctx,daily,42,t.expires_epoch))
+for _,change in ipairs({{id_site=41},{interval="hours"},{kind="solar"},{summary_kwh={}},
+    {start={time_utc="2024-02-28T21:00:00Z",time_local=daily.start.time_local}},
+    {["end"]={time_utc="2024-03-01T15:00:00Z",time_local="2024-03-01T17:00:00+02:00"}},
+    {summary_kwh={consumption=-1,grid_import=math.huge,grid_export=null}}}) do
+    assert(not E.today(ctx,copy(daily,change),42,sec))
+end
+local only=E.today(ctx,copy(daily,{summary_kwh={grid_import=0.1}}),42,sec)
+assert(only.from_grid_kwh==0.1 and not only.to_grid_kwh and not only.solar_kwh)
+E.age(snapshot,t.expires_epoch-1)
+assert(snapshot.today.solar_kwh)
+E.age(snapshot,t.expires_epoch)
+assert(not next(snapshot.today))
+-- On clock-change days, the UTC offset at local midnight can differ from now.
+local function transition(start,startLocal,finish,finishLocal,now,expiry)
+    local day=E.today(ctx,copy(daily,{timezone="Europe/Berlin",
+        start={time_utc=start,time_local=startLocal},["end"]={time_utc=finish,time_local=finishLocal}}),42,now)
+    assert(day and day.expires_epoch==expiry)
+end
+transition("2024-03-30T23:00:00Z","2024-03-31T00:00:00+01:00",
+    "2024-03-31T15:00:00Z","2024-03-31T17:00:00+02:00",1711897200,1711922400)
+transition("2024-10-26T22:00:00Z","2024-10-27T00:00:00+02:00",
+    "2024-10-27T12:00:00Z","2024-10-27T13:00:00+01:00",1730030400,1730070000)
+
+local link
+local function reset()
+    assert(not job)
+    link={user="grant"}
+    docs,seq,reply,sent,ms={},0,nil,nil,0
+end
+local function done(c,data,err,status)
+    assert(c==ctx and not link.busy and not link.pending)
+    reply={data=data,err=err,status=status}
+end
+local function respond(status,body,headers,extra)
+    local cb=job.cb
+    job=nil
+    cb(ctx,copy({ok=true,status=status,body=body,bytes=#body,headers=headers or {}},extra or {}))
+end
+local function doc(data,key)
+    seq=seq+1
+    key=key or "msg"..seq
+    docs[key]=data
+    return key
+end
+local function rpc(id,result) return {id=id,jsonrpc="2.0",result=result} end
+local function success(data)
+    respond(200,doc(rpc(sent.id,{structuredContent=data})))
+end
+local function initialize(sid)
+    assert(job.req.body:find('"method":"initialize"',1,true))
+    assert(job.req.body:find('"capabilities":{}',1,true))
+    assert(not job.req.headers["mcp-session-id"])
+    respond(200,doc(rpc(1,{protocolVersion="2025-11-25",capabilities={tools={}}})),
+        {["mcp-session-id"]=sid,["content-type"]="application/json; charset=utf-8"})
+    assert(job.req.body:find("notifications/initialized",1,true))
+    assert(job.req.headers["mcp-session-id"]==sid)
+    assert(job.req.headers["mcp-protocol-version"]=="2025-11-25")
+    respond(202,"")
+    assert(job.req.headers["mcp-session-id"]==sid)
+end
+local function list() M.list(ctx,link,"simulated",done) end
+local function refresh(previous) M.refresh(ctx,link,"simulated",site,previous,done) end
+local page={installations={{id_site=42,name="Test\nhouse",portal_id="omit"}},next_offset=1}
+reset()
+list()
+initialize("session-one")
+assert(sent.method=="tools/call" and sent.id==2 and sent.params.name=="list_installations")
+assert(sent.params.arguments.offset==0 and not sent.params.arguments.include_status)
+success(page)
+assert(sent.params.arguments.offset==1 and sent.id==3)
+local second={installations={{id_site=42,name="duplicate"},{id_site=23,name="Wind"}},next_offset=null}
+-- Ignore keepalives, notification events and unmatched IDs, and allow multiline data.
+doc(rpc(3,{content={{type="text",text=doc(second)}}}),"split\nmessage")
+local body=": hi\r\n\r\ndata: "..doc({jsonrpc="2.0",method="notifications/progress"}).."\r\n\r\n"..
+    "data: "..doc(rpc(2,{})).."\n\nevent: message\ndata: split\ndata:message\n\n"
+respond(200,body,{["content-type"]="text/event-stream; charset=utf-8"})
+local sites=assert(reply.data)
+assert(#sites==2 and sites[1].id==42 and sites[1].name=="Test house" and not sites[1].portal_id)
+assert(sites[2].id==23)
+refresh()
+assert(sent.params.name=="get_live_status" and sent.params.arguments.id_site==42)
+success(live)
+local args=sent.params.arguments
+assert(sent.params.name=="get_energy_stats" and args.id_site==42 and args.period=="today")
+assert(args.kind=="energy" and args.interval=="days")
+success(daily)
+local cached=assert(reply.data)
+assert(cached.today.solar_kwh==15.5)
+sec=sec+899
+refresh(cached)
+success(live)
+assert(not job and reply.data.today.solar_kwh==15.5)
+sec=sec+1
+refresh(cached)
+success(live)
+respond(429,"private error",{["retry-after"]="120"})
+assert(link.retryAt==sec+120 and reply.status==429 and reply.err=="VRM busy")
+assert(reply.data.metrics.pv_power_w.value==4200 and reply.data.today.solar_kwh==15.5)
+link.retryAt=nil
+refresh(copy(cached,{binding_revision="other/42"}))
+success(live)
+respond(200,"not JSON")
+assert(reply.data and not next(reply.data.today))
+refresh()
+respond(404,"")
+initialize("session-two")
+success(live)
+respond(401,"unauthorized")
+assert(not reply.data and reply.status==401)
+
+for _,bad in ipairs({{next_offset=0},{next_offset=1.5},{installations={{id_site=-1}}},
+        {offset=123},{installations=null},{installations={id_site=42}},
+        {truncated=true,next_offset=null}}) do
+    reset(); list(); initialize()
+    success(copy(page,bad))
+    assert(reply.err=="Invalid VRM response" and not reply.data)
+end
+reset(); list(); initialize()
+success(page); success(page)
+assert(reply.err and not reply.data)
+reset(); list(); initialize()
+respond(200,doc(rpc(700,{structuredContent=page})))
+assert(reply.err and not reply.data)
+reset(); list(); initialize()
+respond(200,doc(rpc(2,{isError=true,structuredContent=page})))
+assert(reply.err and not reply.data)
+reset(); list(); initialize()
+respond(200,doc(rpc(2,{structuredContent=page})),{},{bytes=999})
+assert(reply.err and not reply.data)
+reset(); list()
+respond(200,doc(rpc(1,{protocolVersion="2025-11-25"})),{["mcp-session-id"]="bad\nsession"})
+assert(not reply.data and reply.err)
+reset(); list()
+respond(302,"",{location="https://example.invalid/"})
+assert(reply.err and not job)
+reset(); list()
+respond(200,"",{},{ok=false,err="no_network"})
+assert(reply.err=="Reader offline")
+reset(); list()
+respond(403,"private details")
+assert(reply.status==403 and reply.err=="VRM access denied")
+reset(); list()
+respond(200,"",{},{err="limit_exceeded"})
+assert(reply.err=="VRM response too large")
+reset(); list()
+link.pending,link.busy=nil,false
+respond(200,doc(rpc(1,{protocolVersion="2025-11-25"})))
+assert(not reply and not job)
+reset()
+ctx.lock={net=true}
+refresh()
+initialize()
+ms=18500
+success(live)
+assert(not job and reply.data and not next(reply.data.today))
+ctx.lock=nil
+reset(); list()
+respond(400,doc({jsonrpc="2.0",id=1,error={code=-32022}}))
+assert(job.req.headers["mcp-method"]=="tools/call" and job.req.headers["mcp-name"]=="list_installations")
+assert(job.req.headers["mcp-protocol-version"]=="2026-07-28")
+assert(job.req.body:find('"io.modelcontextprotocol/clientCapabilities":{}',1,true))
+respond(200,doc(rpc(2,{structuredContent=second})))
+assert(#reply.data==2)
+print("MCP protocol, daily totals and reader mapping tests passed")

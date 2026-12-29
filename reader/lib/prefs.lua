@@ -23,12 +23,12 @@ function P.save(ctx,p)
     local s=ctx.json:encode(p)
     return s and ctx.storage:write(FILE,s)
 end
-function P.bind(ctx,p,data)
+function P.bind(ctx,p,data,remember)
     if not data or p.binding==data.binding_revision then return end
     if p.binding~="" then p.alias,p.solar,p.grid,p.load="",0,5,5 end
     if p.solar==0 and data.site.solar_kw then p.solar=data.site.solar_kw end
     p.binding=data.binding_revision
-    P.save(ctx,p)
+    if remember~=false then P.save(ctx,p) end
 end
 function P.clear(ctx)
     return ctx.storage:remove(FILE)

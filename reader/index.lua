@@ -6,7 +6,7 @@ local function read(ctx)
         a.p=P.load(ctx,a.link)
     end
     a.d=a.link.snapshot
-    P.bind(ctx,a.p,a.d)
+    P.bind(ctx,a.p,a.d,a.link.remember)
     a.err=a.link.err
 end
 local function home() return a.d and "board" or "connect" end
@@ -22,7 +22,8 @@ end
 local changed,schedule
 local function step(ctx)
     a.timer=nil
-    if a.p.awake then awake(ctx) end
+    if a.link.pair then ctx.device:keep_awake(150000)
+    elseif a.p.awake then awake(ctx) end
     if a.link.connected and a.link:refresh(ctx,changed) then return end
     changed(ctx)
 end
@@ -58,7 +59,7 @@ local function edit(ctx,key,name)
             end
         end
         a.p[key]=s
-        if not P.save(c,a.p) then a.p=P.load(c,a.link); a.note="Check reader storage"
+        if a.link.remember~=false and not P.save(c,a.p) then a.p=P.load(c,a.link); a.note="Check reader storage"
         else
             a.note=nil
         end
@@ -78,6 +79,7 @@ local function connect(ctx)
     a.fromSettings=a.page=="settings"
     local function discover(c,key)
         l:discover(c,key,function(active)
+            if l.qrLogin then awake(active) end
             if not l.sites then changed(active); return end
             a.start=1
             page(active,"sites")
@@ -85,12 +87,9 @@ local function connect(ctx)
         end)
         c:invalidate()
     end
-    if l.connected or l.configId then discover(ctx); return end
-    if l.retryKey and not a.fromSettings then discover(ctx,l.retryKey); return end
-    ctx.input:text({title=ctx.i18n:t("VRM access token"),text="",max_bytes=256,secret=true},
-        function(c,s)
-            if s then discover(c,(s:match("^%s*(.-)%s*$"))) end
-        end)
+    if l.connected then discover(ctx); return end
+    if a.fromSettings and l.qrLogin then page(ctx,"connect") end
+    S.start(ctx,a,discover)
 end
 function on_load(ctx)
     I.init(ctx)
@@ -99,13 +98,20 @@ function on_load(ctx)
     read(ctx)
     page(ctx,home())
     if a.p.awake then awake(ctx) end
-    if a.link.configId and not a.link.connected and not a.link.paused and not a.link.err then
+    if S.autoConnect and S.autoConnect(a.link) then
         connect(ctx)
     elseif not a.link:refresh(ctx,changed) then schedule(ctx) end
 end
 local function back(ctx)
-    if a.page=="sites" then
-        a.link:cancel()
+    if a.page=="setup" then
+        page(ctx,"connect")
+    elseif a.link.pair then
+        a.link:cancel(ctx)
+        awake(ctx)
+        page(ctx,"connect")
+        schedule(ctx)
+    elseif a.page=="sites" then
+        a.link:cancel(ctx)
         if a.fromSettings then page(ctx,"settings",7) else page(ctx,home()) end
         schedule(ctx)
     elseif a.page=="disconnect" then page(ctx,"settings",8)
@@ -122,17 +128,17 @@ local function settings(ctx,n)
         else ctx.lockscreen:set_default() end
     elseif n==2 then
         a.p.awake=not a.p.awake
-        if not P.save(ctx,a.p) then a.p.awake=not a.p.awake; a.note="Check reader storage" end
+        if a.link.remember~=false and not P.save(ctx,a.p) then a.p.awake=not a.p.awake; a.note="Check reader storage" end
         awake(ctx)
     elseif n==3 then edit(ctx,"alias","Display name")
     elseif n==4 then edit(ctx,"solar","Solar capacity (kW)")
     elseif n==5 then edit(ctx,"grid","Grid scale (kW)")
     elseif n==6 then edit(ctx,"load","AC load scale (kW)")
-    elseif n==7 then connect(ctx)
+    elseif n==7 then
+        if S.needsSetup and S.needsSetup() then page(ctx,"setup") else connect(ctx) end
     elseif n==8 then
         if a.link.connected then page(ctx,"disconnect")
-        elseif a.link.configId then a.note="Change the token in Studio."
-        else connect(ctx) end
+        elseif not S.optionClick(a) then connect(ctx) end
     elseif n==9 then back(ctx) end
     ctx:invalidate()
 end
@@ -140,7 +146,8 @@ local function visible()
     return math.min(7,#a.link.sites-a.start+1)
 end
 local function activate(ctx,n)
-    if a.page=="board" then
+    if a.link.pair or a.page=="setup" then back(ctx)
+    elseif a.page=="board" then
         if n==6 then page(ctx,"settings")
         else a.detail=n%5; page(ctx,"details") end
     elseif a.page=="settings" then settings(ctx,n)
@@ -150,6 +157,7 @@ local function activate(ctx,n)
         elseif a.link.connected then
             if not a.link:refresh(ctx,changed,true) then changed(ctx) end
             ctx:invalidate()
+        elseif S.needsSetup and S.needsSetup() then page(ctx,"setup")
         else connect(ctx) end
     elseif a.page=="details" then
         if n==1 then back(ctx) else a.detail=(a.detail+1)%5; ctx:invalidate() end
@@ -173,7 +181,9 @@ local function activate(ctx,n)
     end
 end
 local function tap(ctx,x,y)
-    if a.page=="board" then
+    if a.link.pair or a.page=="setup" then
+        if y>=709 and y<780 then return 1 end
+    elseif a.page=="board" then
         for i,b in ipairs(B.boxes) do
             if x>=b[1] and y>=b[2] and x<b[1]+b[3] and y<b[2]+b[4] then return i end
         end
@@ -207,6 +217,7 @@ function on_input(ctx,ev)
     if k=="ok" then activate(ctx,n); return true end
     local plus=k=="down" or k=="right"
     local count=a.page=="board" and 6 or a.page=="settings" and 9 or 2
+    if a.link.pair or a.page=="setup" then count=1 end
     if a.page=="sites" then count=visible()+(#a.link.sites>7 and 2 or 0) end
     if a.page=="board" and (k=="left" or k=="right") then n=n%2==0 and n-1 or n+1
     else
