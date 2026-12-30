@@ -2,9 +2,15 @@
 
 One deployment handles sign-in for every reader using that deployment's public OAuth client. Scan the reader's QR code on a phone, check the six digits, then sign in at Victron and approve read-only access. The reader collects the one-use code and talks directly to Victron for tokens, renewals and MCP readings.
 
-## Set up Cloudflare once
+## Current deployment
 
-1. In [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), choose **Create application → GitHub**. Allow access to **octoleo/victronink** and select that repository. If the Worker already exists, use its **Settings → Builds → Connect** instead.
+Victron accepted `https://victronink.octoleo.workers.dev/oauth/callback`. The public client ID is in `vars.CLIENT_ID` in [wrangler.json](wrangler.json) and in the [reader settings](../reader/lib/deployment.lua). Git deployments supply it automatically. Skip registration and manual variables for this hostname. Check [Worker health](https://victronink.octoleo.workers.dev/health) for `{"ready":true}`, then test phone sign-in separately.
+
+## Set up another hostname
+
+Before deploying a fork, remove `vars.CLIENT_ID` in `worker/wrangler.json`, reset `reader/lib/deployment.lua` to `return {}` and use your own repository in the steps below. Keep each deployment's registration record separate.
+
+1. In [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), choose **Create application → GitHub**. Select your fork. If the Worker already exists, use its **Settings → Builds → Connect** instead.
 2. Use the settings below. Choose **Deploy**. The configuration creates the SQLite-backed Durable Object and rate limit bindings. The [Workers Free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) supports these objects within its quotas.
 3. Open the deployed Worker's **Settings → Domains & Routes**. Copy its public HTTPS address. Use the stable address for the production branch. Keep it available to both the phone and the reader.
 4. Append `/health` to the address in a browser. The expected first response is `{"ready":false}`. This confirms the Worker is reachable before registration. Only the public address is needed to start registration.
@@ -46,7 +52,7 @@ python3 service/register_public.py --origin "$origin" --configure-reader
 python3 service/register_public.py --origin "$origin" --show-id
 ```
 
-1. Select the Worker in Cloudflare. Under **Settings → Variables and Secrets → Add**, select **Text**, enter `CLIENT_ID`, paste the public ID and choose **Deploy**. The `keep_vars` setting preserves this value across Git deployments.
+1. Set `vars.CLIENT_ID` in `worker/wrangler.json` to the public ID printed above. Commit the Worker and reader settings together and push to the production branch.
 2. Confirm `/health` returns `{"ready":true}`. This indicates a configured ID. Verify login separately with the [reader](../README.md) configured for the same origin and ID. Scan the QR code, match the digits and confirm the expected installation and real dashboard readings.
 3. Keep the full registration record private. Never enter a client secret, personal VRM token or password in Cloudflare or Git.
 

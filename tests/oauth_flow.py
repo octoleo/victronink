@@ -136,6 +136,19 @@ class OAuthBase(ReaderHost):
 
 
 class OAuthTests(OAuthBase):
+    def test_shipping_reader_matches_worker(self):
+        # Use the actual shipped module instead of the fixture installed by setUp.
+        module = "lib/deployment.lua"
+        shutil.copyfile(ROOT / "reader" / module, self.directory / module)
+        self.start()
+        deployed = self.vm.execute((self.directory / module).read_text())
+        worker = json.loads((ROOT / "worker/wrangler.json").read_text())
+        self.expects("Show QR code")
+        self.tap(200, 520)
+        req = self.req(deployed.origin + "/pair")
+        self.assertIsNone(req.headers.authorization)
+        self.assertEqual(json.loads(req.body)["client_id"], worker["vars"]["CLIENT_ID"])
+
     def test_no_setup_no_keys_and_no_network(self):
         self.configure(None)
         self.start()

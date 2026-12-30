@@ -1,3 +1,1 @@
--- Generated from the verified public client record by service/register_public.py.
--- A checkout without a registration stays offline until the operator configures it.
-return {}
+return {origin="https://victronink.octoleo.workers.dev", client_id="vmc1.gAAAAABrNLt3EtcXJKGV3gujz7VphVoeAnH5Rj3z-r_4YcdDapmCSegDrWspAIFB4Ja8ZBE1nnCT8zVbfivyBE342fpYehVsDh7L7R6IhFYo3CiJYYwp9Fcp1UKiO-qkSXVKOU8sHUYGMqkCey-26jSdaqAoWfJva5grC7rEuuYEM_ipJw32f-rKeNSgjlrW7iou4ULzzK5y63WUMGjawnMkb6knJglJfw"}

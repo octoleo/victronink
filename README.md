@@ -24,19 +24,11 @@ The reader exchanges the code directly at Victron, requests read-only `vrm:read`
 - Studio preview networking passes through Studio’s proxy. Use a trusted preview session. Keep login links, registration responses, access tokens, backups and logs private.
 - The QR reader ignores older personal tokens. The [token build](legacy) remains available separately. Remove any old token from Studio and revoke it in VRM when switching. The [original Python pilot](service) is independent.
 
-## Set up one deployment
+## Pairing service
 
-Use the [step-by-step Worker guide](worker/README.md). Cloudflare uses the repository’s default branch, `main`. Set **Advanced settings → Path** to `worker`. Keep the public address stable. One operator registers the exact HTTPS address ending in `/oauth/callback` for all readers of this build. End users need no Cloudflare account.
+This build uses [victronink.octoleo.workers.dev](https://victronink.octoleo.workers.dev/health). Victron accepted the exact callback `https://victronink.octoleo.workers.dev/oauth/callback` for a public client with read-only access. The reader and Worker share its public client ID through `reader/lib/deployment.lua` and `worker/wrangler.json`. No Cloudflare setup or personal API token is needed to use this build.
 
-Once the operator has verified the registration, run these commands on the same computer from the repository root. Use the Worker origin without a path. The first command prompts for it.
-
-```bash
-read -rp "Worker origin: " origin
-python3 service/register_public.py --origin "$origin" --configure-reader
-python3 service/register_public.py --origin "$origin" --show-id
-```
-
-Only the origin and public client ID go into `reader/lib/deployment.lua`. Supply the same public ID as `CLIENT_ID` in the Worker’s runtime settings. Never publish the full registration response. The setup script runs locally and only `--apply` contacts Victron. A working `/health` confirms the Worker configuration. Check the complete flow with a real login before releasing the app.
+Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker guide](worker/README.md) explains how to check this deployment or register a different hostname.
 
 ## Dashboard
 

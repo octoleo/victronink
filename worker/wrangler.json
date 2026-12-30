@@ -6,6 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
+  "vars": { "CLIENT_ID": "vmc1.gAAAAABrNLt3EtcXJKGV3gujz7VphVoeAnH5Rj3z-r_4YcdDapmCSegDrWspAIFB4Ja8ZBE1nnCT8zVbfivyBE342fpYehVsDh7L7R6IhFYo3CiJYYwp9Fcp1UKiO-qkSXVKOU8sHUYGMqkCey-26jSdaqAoWfJva5grC7rEuuYEM_ipJw32f-rKeNSgjlrW7iou4ULzzK5y63WUMGjawnMkb6knJglJfw" },
   "observability": { "enabled": false },
   "durable_objects": {
     "bindings": [{ "name": "PAIRS", "class_name": "Pairing" }]
