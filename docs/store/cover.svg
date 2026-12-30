@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1200" height="675" viewBox="0 0 1200 675">
-  <title>Victronink — Victron VRM for Xteink readers</title>
-  <desc>Energy. Anytime. Anywhere.</desc>
+  <title>Victronink — Victron VRM dashboard for Xteink readers</title>
   <defs>
     <linearGradient id="blue" x2="1" y2="1">
       <stop stop-color="#0088d4"/>
@@ -70,7 +69,8 @@
              L664 226 L658 232 V242 Q658 244 656 244 H645 Q643 244 643 242 Z"/>
   </g>
   </g>
-  <text x="483" y="422" fill="white" font-family="Noto Sans, sans-serif" font-size="39">Victron VRM for Xteink readers</text>
-  <text x="800" y="540" text-anchor="middle" fill="white"
-      font-family="Noto Sans, sans-serif" font-weight="bold" font-size="42">Energy<tspan fill="#ff9429">.</tspan> Anytime<tspan fill="#ff9429">.</tspan> Anywhere<tspan fill="#ff9429">.</tspan></text>
+  <g fill="white" font-family="Noto Sans, sans-serif">
+    <text x="480" y="415" font-size="31"><tspan font-weight="bold">Victron VRM dashboard</tspan> for Xteink readers</text>
+    <text x="1152" y="627" text-anchor="end" font-size="29" font-weight="bold">Energy<tspan fill="#ff9429">.</tspan> Anytime<tspan fill="#ff9429">.</tspan> Anywhere<tspan fill="#ff9429">.</tspan></text>
+  </g>
 </svg>
