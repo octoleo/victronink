@@ -13,6 +13,8 @@ from fontTools.pens.boundsPen import BoundsPen
 
 test = Path(__file__).resolve().parents[1] / "tests" / "board_test.lua"
 
+layouts = {}
+
 def configure(font=None):
     """Use an explicit regular font, or resolve Inter via Fontconfig."""
     global regular, advances, recordings
@@ -30,6 +32,10 @@ def configure(font=None):
     advances = {cp: regular["hmtx"][name][0]/em for cp,name in regular.getBestCmap().items()}
 
     recordings = {}
+    layouts.clear()
+
+    def record_layout(name, boxes):
+        layouts[name] = {i: tuple(box[k] for k in range(1,5)) for i,box in boxes.items()}
 
     def record(name, *op):
         recordings.setdefault(name, []).append(op)
@@ -37,6 +43,7 @@ def configure(font=None):
     lua = LuaRuntime()
     lua.globals().arg = lua.table_from({0: str(test), 1: lua.table_from(advances)})
     lua.globals().recordFrame = record
+    lua.globals().recordLayout = record_layout
     lua.execute(test.read_text(encoding="utf-8"))
 
 
@@ -134,7 +141,8 @@ class Canvas:
         r=max(b[2] for b in bounds);b=max(b[3] for b in bounds)
         if l<0 or t<0 or r>480 or b>800:
             self.issues.append(f"outside screen: {string}")
-        if self.board and 130<=y<552 and ((l<240 and r>235) or (l>240 and l<245) or l<12 or r>468):
+        row=[box for box in self.cards if box[1]<=y<box[1]+box[3]]
+        if row and not any(x+2<=l and r<=x+w-2 and y0+2<=t and b<=y0+h-2 for x,y0,w,h in row):
             self.issues.append(f"outside card: {string}")
         for prev,pl,pt,pr,pb in self.boxes:
             if same and prev==string and abs(pl-l)<=6 and abs(pt-t)<=6:
@@ -143,7 +151,7 @@ class Canvas:
                 self.issues.append(f"text overlap: {string!r} and {prev!r}")
         self.boxes.append((string,l,t,r,b))
     def draw(self,frame):
-        self.board="-" not in frame
+        self.cards=[box for i,box in layouts.get(frame,{}).items() if i<=4]
         ops=recordings[frame]
         for op,*args in ops:
             if op=="clear":self.svg.append(f'<rect width="480" height="800" fill="{rgb(args[0])}"/>')

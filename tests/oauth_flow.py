@@ -240,6 +240,85 @@ class OAuthTests(OAuthBase):
             self.assertNotIn("Essential", self.labels)
             self.assertEqual(self.labels[self.labels.index("Non-Essential") + 1], "275 W")
 
+    def sparse_readings(self, **metrics):
+        self.rpc("get_live_status", {"id_site": HOME["id_site"],
+                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}, **metrics})
+        self.rpc("get_energy_stats", {"id_site": HOME["id_site"], "kind": "energy", "interval": "days",
+                 "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
+                 "end": {"time_utc": "2024-02-29T12:34:56Z"}, "summary_kwh": {"consumption": 0}})
+        self.assertIsNone(self.g.job)
+        self.assertNotIn("--", " ".join(self.labels))
+
+    def test_touch_reflow_and_detail_cycle_with_zero_loads(self):
+        self.approval()
+        self.sites()
+        self.sparse_readings(grid_power_w=0, ac_loads_w=0,
+            attributes=[{"device": "System overview", "code": "i1", "value": "0 W"}])
+        self.expects("GRID", "CONSUMPTION", "Non-Essential", "0.00 kW", "0.0 kWh")
+        for label in ("SOLAR", "BATTERY", "Essential", "To grid", "From grid"):
+            self.assertNotIn(label, self.labels)
+        self.tap(400, 195)  # Grid spans the first row
+        self.assertEqual(self.labels[0], "GRID")
+        self.expects("CONSUMPTION")
+        self.tap(360, 740)
+        self.assertEqual(self.labels[0], "CONSUMPTION")
+        self.expects("Non-Essential", "Summary")
+        self.tap(360, 740)
+        self.assertEqual(self.labels[0], "Details")
+        self.expects("GRID")
+        self.tap(360, 740)
+        self.assertEqual(self.labels[0], "GRID")
+        self.key("back")
+        self.tap(80, 440)  # Consumption spans the second row
+        self.assertEqual(self.labels[0], "CONSUMPTION")
+        self.start(lock=True, net=False, epoch=self.epoch + 30)
+        self.expects("GRID", "CONSUMPTION", "Non-Essential", "0.00 kW")
+        for label in ("SOLAR", "BATTERY", "Details", "Settings", "Essential", "To grid", "From grid"):
+            self.assertNotIn(label, self.labels)
+
+    def test_classic_focus_tracks_reordered_cards_and_lost_readings(self):
+        self.start(touch=False)
+        self.approval()
+        self.sites()
+        self.sparse_readings(battery_soc_percent=0, grid_power_w=0, ac_loads_w=1500)
+        self.key("ok")
+        self.assertEqual(self.labels[0], "BATTERY")
+        self.expects("0%")
+        self.key("back")
+        self.key("right")  # Grid now, still Grid after it moves to the first row
+        self.g.advance(60)
+        self.sparse_readings(grid_power_w=0, ac_loads_w=1500)
+        self.key("ok")
+        self.assertEqual(self.labels[0], "GRID")
+        self.g.advance(60)
+        self.sparse_readings(ac_loads_w=1500)
+        self.assertEqual(self.labels[0], "Details")
+        self.assertNotIn("GRID", self.labels)
+        self.key("back")
+        self.key("up")
+        self.key("ok")
+        self.assertEqual(self.labels[0], "CONSUMPTION")
+        self.key("back")
+        self.g.advance(60)
+        self.sparse_readings(battery_soc_percent=0)
+        self.key("ok")  # Previously focused Consumption has disappeared
+        self.assertEqual(self.labels[0], "BATTERY")
+        self.key("back")
+        for key in ("down", "right", "ok"):
+            self.key(key)
+        self.expects("Refresh VRM")
+
+    def test_summary_only_readings_do_not_open_empty_cards(self):
+        self.approval()
+        self.sites()
+        self.sparse_readings(generator_power_w=0, dc_system_w=230)
+        self.tap(120, 745)
+        self.expects("Generator", "0.00 kW", "DC system", "+230 W", "Dashboard")
+        for label in ("SOLAR", "BATTERY", "GRID", "CONSUMPTION"):
+            self.assertNotIn(label, self.labels)
+        self.tap(400, 740)
+        self.expects("Settings")
+
     def test_installation_change_resets_display_before_first_reading(self):
         self.paired()
         self.tap(355, 742)

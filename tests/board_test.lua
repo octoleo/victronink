@@ -74,7 +74,7 @@ function g:line(x,y,r,b,o)
 end
 function g:rect(x,y,w,h,o)
     check(x,y); check(x+w-1,y+h-1); assert(w>0 and h>0)
-    if x==11 and y==598 then frame.totalsBottom=y+h-1 end
+    if x==11 and w==458 then frame.totalsBottom=y+h-1 end
     style("rect",o,x,y,w,h,integer(o.radius or 0,0,255))
 end
 function g:circle(x,y,r,o)
@@ -86,6 +86,10 @@ function g:arc(x,y,r,s,e,o)
     assert(math.type(s)=="integer" and math.type(e)=="integer")
     style("arc",o,x,y,r,s,e)
     if x>400 and y<60 then frame.wifi=true end
+    if s==169 then
+        frame.gauge=frame.gauge or {}
+        table.insert(frame.gauge,{x=x,y=y,r=r,finish=e,width=o.line_width})
+    end
 end
 local function points(kind,pts,o)
     assert(#pts%2==0 and #pts<257 and #pts>=(kind=="polygon" and 6 or 4))
@@ -103,7 +107,7 @@ function g:text(x,y,s,o)
     local left=x-(o.align=="center" and w//2 or o.align=="right" and w or 0)
     local top=y-f.line_height//2
     check(left,top); check(left+w-1,top+f.line_height-1)
-    frame.labels[s]={y=y,edge=left+w}
+    frame.labels[s]={y=y,left=left,edge=left+w}
     if o.align=="right" then
         frame.values=frame.values or {}
         frame.values[y]={left=left,value=s}
@@ -124,8 +128,8 @@ function g:text_box(x,y,w,h,s,o)
     self:text(x+offset,y+h//2,s,o)
 end
 local function checkLoads(f,output,input)
-    local top=f.labels[wide and "Ess." or "Essential"]
-    local bottom=f.labels[wide and "Non-E." or "Non-Essential"]
+    local top=f.labels.Essential or f.labels["Ess."]
+    local bottom=f.labels["Non-Essential"] or f.labels["Non-E."]
     assert(top and bottom and top.y<bottom.y,"Expected Essential above Non-Essential in "..f.name)
     for label,s in pairs({[top]=output,[bottom]=input}) do
         local value=f.values[label.y]
@@ -133,16 +137,30 @@ local function checkLoads(f,output,input)
     end
 end
 local countdown={seconds=45,due=function(self) return self.seconds end}
-local function draw(name,data,focus,locked,age,err)
+local function draw(name,data,focus,locked,age,err,capacity)
     frame={name=name,count=0,labels={},bytes=0}
-    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age or 0,focus=focus,link=countdown,err=err},locked)
+    board.draw(ctx,g,{p={solar=capacity or 10,grid=5,load=5},d=data,age=age or 0,focus=focus,link=countdown,err=err},locked)
     assert(not (frame.labels["No alarms"] or frame.labels["Alarm"] or frame.labels["Alarms --"]))
     assert(frame.header and frame.header.x==16 and frame.header.y>=16)
     assert(frame.header.right<=340 and frame.header.bottom<=56,"Header overlaps status or site name")
     assert(frame.wifi and not frame.labels["72%"])
     frames=frames+1
-    for _,label in ipairs({"SOLAR","BATTERY",wide and "AC LOADS" or "CONSUMPTION","GRID","TODAY","14:32"}) do
-        assert(frame.labels[label],"Missing dashboard label "..label)
+    assert(frame.labels["14:32"])
+    for label in pairs(frame.labels) do
+        assert(not label:find("--",1,true),name.." has a missing value: "..label)
+    end
+    local layout=board.layout(data,locked)
+    if recordLayout then recordLayout(name,layout.boxes) end
+    frame.layout=layout
+    for id,title in ipairs(board.names) do
+        local box=layout.boxes[id]
+        local label=frame.labels[title]
+        if id==4 and not label then label=frame.labels["AC LOADS"] end
+        assert((box~=nil)==(label~=nil),name.." visibility for "..title)
+        if box then
+            assert(label.left>=box[1] and label.edge<=box[1]+box[3]
+                and label.y>=box[2] and label.y<box[2]+box[4],name.." misplaced "..title)
+        end
     end
     if locked then
         assert(not frame.labels.Settings and not frame.labels.Details)
@@ -165,7 +183,7 @@ assert(locked.labels["As of 14:32"] and locked.totalsBottom==788)
 for i=1,6 do draw("focus"..i,demo,i) end
 local live={source={kind="victron_mcp"},site={name=string.rep("Long site ",12)},states={},metrics={},today={}}
 local missing=draw("missing",live)
-assert(missing.labels["--"] and not missing.labels["No alarms"] and not missing.labels["0.00 kW"])
+assert(not missing.labels.TODAY and not missing.labels["0.00 kW"] and #missing.layout.ids==0)
 assert(not missing.labels.Essential and not missing.labels["Non-Essential"])
 for key,label in pairs({ac_output_w="Essential",ac_input_w="Non-Essential"}) do
     live.metrics[key]={quality="available",value=0}
@@ -182,7 +200,7 @@ for _,left in ipairs({60,59,30,5,0,300}) do
 end
 countdown.busy,countdown.seconds=true,58
 live.states={system_state="Discharging",battery_state="discharging"}
-live.today={fetched=demo.source.timestamp-180,updated_at="2026-12-30T12:29:00Z"}
+live.today={fetched=demo.source.timestamp-180,updated_at="2026-12-30T12:29:00Z",consumed_kwh=0}
 local busy=draw("refreshing",live,nil,false,61)
 assert(busy.countdown=="00:58" and busy.status=="Discharging" and busy.labels["Totals · 14:29"])
 offline=true
@@ -192,9 +210,13 @@ offline=false
 local sleep=draw("sleep",live,nil,true,61)
 assert(sleep.labels["Time unknown"] and not sleep.labels["00:58"])
 assert(not sleep.labels["Unlock to view details"] and sleep.totalsBottom==788)
+local noTotals={source=demo.source,site=demo.site,states=demo.states,metrics=demo.metrics,today={}}
+local warning=draw("offline-no-totals",noTotals,nil,false,125,"Reader offline")
+assert(not warning.labels.TODAY and warning.labels["Reader offline · 2 min ago"])
 -- Simulate wide glyphs when Classic falls back to its smallest system font.
 wide=true
 ink.init(ctx)
+for k,v in pairs(demo.metrics) do live.metrics[k]=v end
 live.metrics.ac_input_w={quality="available",value=123456}
 live.metrics.ac_output_w={quality="available",value=17780}
 local classic=draw("wide-classic",live,4,false,10)
@@ -213,17 +235,24 @@ local screens=require("lib.screens")
 local imported={source=demo.source,site=demo.site,today=demo.today,
     states={battery_state="Discharging",system_state="ESS"},metrics={}}
 for key,m in pairs(demo.metrics) do imported.metrics[key]=m end
-for key,value in pairs({pv_power_w=0,pv_ac_w=0,pv_dc_w=0,grid_power_w=1480,grid_current_a=6.4,
+for key,value in pairs({pv_power_w=0,pv_ac_w=0,pv_dc_w=0,grid_power_w=1480,
                         ac_output_w=1640,ac_input_w=760,battery_soc_percent=63,battery_power_w=-920,
                         battery_voltage_v=51.7,battery_current_a=-17.8}) do
     imported.metrics[key]={value=value,quality="available"}
 end
-local absent={source={kind="victron_mcp"},site=demo.site,states={},metrics={},today={}}
+-- Keep all four walkthrough links active but show only the readings supplied.
+local partial={source=demo.source,site=demo.site,states={system_state="ESS"},metrics={},
+               today={solar_kwh=42.6,consumed_kwh=17.8,fetched=demo.today.fetched}}
+for _,key in ipairs({"pv_power_w","pv_dc_w","battery_soc_percent","grid_power_w","ac_loads_w","ac_output_w"}) do
+    partial.metrics[key]=demo.metrics[key]
+end
 local importing=draw("importing",imported)
 assert(importing.labels.IMPORTING)
 checkLoads(importing,"1.64 kW","760 W")
-assert(draw("unavailable",absent).labels["--"])
-for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absent}}) do
+local reduced=draw("unavailable",partial)
+assert(reduced.labels.Essential and not reduced.labels["Non-Essential"])
+assert(not reduced.labels["AC solar"] and not reduced.labels["From grid"] and not reduced.labels["To grid"])
+for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",partial}}) do
     for i=0,6 do
         local name=pair[1].."-"..i
         frame={name=name,count=0,labels={},bytes=0}
@@ -236,7 +265,7 @@ for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absen
             if i==4 then
                 if pair[2]==demo then checkLoads(frame,"2.40 kW","0.00 kW")
                 elseif pair[2]==imported then checkLoads(frame,"1.64 kW","760 W")
-                else assert(frame.labels.Unavailable and not frame.labels.Essential and not frame.labels["Non-Essential"]) end
+                else assert(frame.labels.Essential and not frame.labels["Non-Essential"]) end
             end
         else
             screens.settings(ctx,g,state)
@@ -247,6 +276,110 @@ for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absen
         frames=frames+1
     end
 end
+-- Exercise every subset of live cards and daily totals in both modes.
+-- The bit order is Solar, Battery, Grid, Consumption for the cards and
+-- Solar, Consumed, From grid, To grid for the independently reported totals.
+local groups={
+    {"pv_power_w","pv_dc_w","pv_ac_w"},
+    {"battery_soc_percent","battery_power_w","battery_voltage_v","battery_current_a"},
+    {"grid_power_w","grid_voltage_v","grid_current_a","grid_frequency_hz"},
+    {"ac_loads_w","ac_input_w","ac_output_w"}
+}
+local totals={"solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}
+local titles={"Solar","Consumed","From grid","To grid"}
+for cards=0,15 do
+    local d={source=demo.source,site=demo.site,states={system_state="ESS"},metrics={}}
+    local expected={}
+    for i,keys in ipairs(groups) do
+        if cards & (1<<(i-1)) ~= 0 then
+            expected[#expected+1]=i
+            for _,key in ipairs(keys) do d.metrics[key]=demo.metrics[key] end
+            if i==2 then d.states.battery_state="Charging" end
+        end
+    end
+    for mask=0,15 do
+        d.today={fetched=demo.today.fetched}
+        for i,key in ipairs(totals) do
+            if mask & (1<<(i-1)) ~= 0 then
+                d.today[key]=(i==3 and 0 or demo.today[key])
+            end
+        end
+        for mode=0,1 do
+            local name=("sparse-%d-%d-%d"):format(cards,mask,mode)
+            local f=draw(name,d,nil,mode==1,nil,nil,0)
+            local layout=f.layout
+            assert(table.concat(layout.ids)==table.concat(expected),name.." wrong visible cards")
+            for i,id in ipairs(expected) do
+                local box=layout.boxes[id]
+                local full=#expected<=2 or (#expected==3 and i==3)
+                assert((box[3]>400)==full,name.." should fill each row")
+                for j=1,i-1 do
+                    local other=layout.boxes[expected[j]]
+                    assert(other[1]+other[3]<=box[1] or other[2]+other[4]<=box[2],name.." cards overlap")
+                end
+            end
+            assert((mask~=0)==(f.labels.TODAY~=nil),name.." unexpected Today heading")
+            if mask~=0 then
+                assert(f.totalsBottom==(mode==1 and 788 or 716),name.." unused space below totals")
+                assert(not f.labels["Waiting for readings"],name.." has totals already")
+            end
+            for i,key in ipairs(totals) do
+                assert((d.today[key]~=nil)==(f.labels[titles[i]]~=nil),name.." total "..key)
+                if d.today[key] then
+                    assert(f.labels[string.format("%.1f kWh",d.today[key])],name.." missing total "..key)
+                end
+            end
+            if cards & 8 ~= 0 then checkLoads(f,"2.40 kW","0.00 kW") end
+        end
+    end
+end
+-- A real zero in any individual field keeps that card visible, while an
+-- unavailable measurement with a numeric payload must not create a card.
+for i,keys in ipairs(groups) do
+    for _,key in ipairs(keys) do
+        local d={source=demo.source,site=demo.site,states={},today={},
+                 metrics={grid_power_w={quality="missing",value=0}}}
+        d.metrics[key]={quality="available",value=0}
+        local f=draw("only-"..key,d,nil,false,nil,nil,0)
+        assert(#f.layout.ids==1 and f.layout.ids[1]==i,"Lost card "..key)
+        local measured=false
+        for label in pairs(f.labels) do
+            if label:match("^%+?0[. %%]") then measured=true end
+        end
+        assert(measured,"Lost zero "..key)
+    end
+end
+-- The filled band must stay between both outlines at every card size.
+for _,mode in ipairs({"compact","wide","solo"}) do
+    local metrics={}
+    for key,reading in pairs(demo.metrics) do
+        if mode=="compact" or key:match("^battery_") or (mode=="wide" and key=="grid_power_w") then
+            metrics[key]=reading
+        end
+    end
+    local sample={site=demo.site,states=demo.states,source=demo.source,today=demo.today,metrics=metrics}
+    for _,pct in ipairs({0,41,100,false}) do
+        metrics.battery_soc_percent=pct and {value=pct,quality="available"} or nil
+        for locked=0,1 do
+            local name=("gauge-%s-%s-%d"):format(mode,tostring(pct),locked)
+            local f=draw(name,sample,nil,locked==1)
+            if pct then
+                local outer,inner,fill=table.unpack(f.gauge)
+                assert(f.labels[pct.."%"] and outer.x==inner.x and outer.y==inner.y,name)
+                if mode=="compact" then
+                    assert(outer.r==79 and inner.r==67 and outer.y==251,name.." compact geometry")
+                end
+                if pct==0 then assert(not fill,name.." should be empty")
+                else
+                    assert(fill.x==outer.x and fill.y==outer.y and fill.r==outer.r,name.." outer gap")
+                    assert(fill.r-fill.width==inner.r-inner.width,name.." extends into label area")
+                    assert(fill.finish==169+math.floor(202*pct/100+.5),name.." wrong charge angle")
+                end
+            else assert(not f.gauge,name.." gauge without a reading") end
+        end
+    end
+end
+
 -- Check QR setup independently of the installed public registration.
 local deployment=require("lib.deployment")
 deployment.origin,deployment.client_id="https://victronink.example.test","reader-test"
