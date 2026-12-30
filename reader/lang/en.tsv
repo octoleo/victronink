@@ -7,8 +7,6 @@ Charging	Charging
 Discharging	Discharging
 Idle	Idle
 Status unavailable	Status unavailable
-Demo data	Demo data
-Refresh every 1 min	Refresh every 1 min
 Just now	Just now
 min ago	min ago
 Time unknown	Time unknown
@@ -18,21 +16,21 @@ Saved data	Saved data
 Latest report	Latest report
 1 min refresh	1 min refresh
 Total PV power	Total PV power
-Capacity unset	Capacity unset
 Unavailable	Unavailable
 EXPORTING	EXPORTING
 IMPORTING	IMPORTING
 BALANCED	BALANCED
 Export	Export
 Import	Import
-AC input	AC input
-AC output	AC output
+Essential	Essential
+Non-Essential	Non-Essential
+Ess.	Ess.
+Non-E.	Non-E.
 Totals	Totals
 Solar	Solar
 Consumed	Consumed
 From grid	From grid
 To grid	To grid
-Unlock to view details	Unlock to view details
 Details	Details
 Settings	Settings
 Use as sleep screen	Use as sleep screen
@@ -44,14 +42,12 @@ AC load scale	AC load scale
 Change installation	Change installation
 Choose	Choose
 Connect VRM	Connect VRM
-Disconnect reader	Disconnect reader
 On	On
 Off	Off
 Unset	Unset
 Automatic	Automatic
 Open	Open
 Review	Review
-Set up	Set up
 Connecting...	Connecting...
 Wi-Fi wakes use extra battery.	Wi-Fi wakes use extra battery.
 Books use their own static sleep cover.	Books use their own static sleep cover.
@@ -73,7 +69,6 @@ Frequency	Frequency
 Generator	Generator
 DC system	DC system
 Positive imports, negative exports	Positive imports, negative exports
-Dashes indicate unavailable readings.	Dashes indicate unavailable readings.
 Dashboard	Dashboard
 Summary	Summary
 Choose installation	Choose installation
@@ -87,14 +82,11 @@ Cancel	Cancel
 Read-only Victron dashboard	Read-only Victron dashboard
 Unlock to connect	Unlock to connect
 Waiting for readings	Waiting for readings
-Disconnect from Victron?	Disconnect from Victron?
-Disconnect	Disconnect
 Enter 0.1 to 9999 kW	Enter 0.1 to 9999 kW
 Check reader storage	Check reader storage
 Solar capacity (kW)	Solar capacity (kW)
 Grid scale (kW)	Grid scale (kW)
 AC load scale (kW)	AC load scale (kW)
-Reconnect Victron	Reconnect Victron
 Reader offline	Reader offline
 Request timed out	Request timed out
 Set the reader clock	Set the reader clock
@@ -145,5 +137,3 @@ Sign out	Sign out
 Sign out on this reader?	Sign out on this reader?
 Refresh VRM	Refresh VRM
 VRM refreshed	VRM refreshed
-Input	Input
-Output	Output

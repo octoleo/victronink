@@ -1,8 +1,10 @@
 -- Deliberately isolated illustration. Never merge these values into live data.
 local data = {
-    source = {kind="demo"}, site = {name="Home installation"},
-    states = {system_state="ESS", battery_state="Charging", has_alarm=false},
-    today = {solar_kwh=42.6, consumed_kwh=17.8, from_grid_kwh=1.2, to_grid_kwh=18.4},
+    source = {kind="victron_mcp",timestamp=1798633920,latest_value_at="2026-12-30T12:32:00Z"},
+    site = {id=1,name="Home installation"},
+    states = {system_state="ESS", battery_state="Charging"},
+    today = {fetched=1798633920, updated_at="2026-12-30T12:32:00Z",
+             solar_kwh=42.6, consumed_kwh=17.8, from_grid_kwh=1.2, to_grid_kwh=18.4},
     metrics = {}
 }
 for k,v in pairs({

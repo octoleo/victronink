@@ -38,27 +38,27 @@ If the setup screen has no branch selector, Cloudflare uses the repository defau
 
 ### Register with Victron and enable sign-in
 
-Register **once per deployment**, using its exact HTTPS address and the fixed callback path `/oauth/callback`. Skip registration if the operator already has a verified record. The [registration helper](../service/register_public.py) runs locally. It does not need a VRM login or a permanent server.
+Register **once per deployment**, using its exact HTTPS address and the fixed callback path `/oauth/callback`. Skip registration if the operator already has a verified record. The [registration helper](../tools/register_public.py) runs locally. It does not need a VRM login or a permanent server.
 
 From the repository root on Linux, enter the Worker address without a path. The first command below prompts for that address. Check the callback shown by the dry run before proceeding.
 
 ```bash
 read -rp "Public Worker origin: " origin
 record="$HOME/.config/victronink/${origin#https://}.registration.json"
-python3 service/register_public.py --origin "$origin" --output "$record"
+python3 tools/register_public.py --origin "$origin" --output "$record"
 ```
 
 For a new deployment only, submit one registration request. If the request times out or Victron returns different settings, keep the private record and investigate before attempting another registration.
 
 ```bash
-python3 service/register_public.py --origin "$origin" --output "$record" --apply
+python3 tools/register_public.py --origin "$origin" --output "$record" --apply
 ```
 
 Write the verified public settings to the reader and retrieve just the **public client ID** from the local record.
 
 ```bash
-python3 service/register_public.py --origin "$origin" --output "$record" --configure-reader
-python3 service/register_public.py --origin "$origin" --output "$record" --show-id
+python3 tools/register_public.py --origin "$origin" --output "$record" --configure-reader
+python3 tools/register_public.py --origin "$origin" --output "$record" --show-id
 ```
 
 1. Set `vars.CLIENT_ID` in `worker/wrangler.json` to the public ID printed above. Commit the Worker and reader settings together and push to the production branch.

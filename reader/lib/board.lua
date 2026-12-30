@@ -4,10 +4,7 @@ local fmt,abs,round=string.format,math.abs,function(v) return math.floor(v+.5) e
 local B={}
 B.names={"SOLAR","BATTERY","GRID","CONSUMPTION"}
 B.icons={"sun","cell","grid","house"}
-B.boxes={{10,130,225,213},{245,130,225,213},{10,350,225,202},{245,350,225,202},{11,730,224,39},{245,730,224,39}}
-function B.height(a,i)
-    return i>4 and a.link and a.link.qrLogin and 58 or B.boxes[i][4]
-end
+B.boxes={{10,130,225,213},{245,130,225,213},{10,350,225,202},{245,350,225,202},{11,730,224,58},{245,730,224,58}}
 local function str(s) if type(s)=="string" and s~="" then return s end end
 local function number(n) if type(n)=="number" and n==n and abs(n)<1e12 then return n end end
 function B.val(d,key)
@@ -24,7 +21,7 @@ local function power(v,signed)
 end
 B.power=power
 function B.site(d,p)
-    return str(p.alias) or str(d.site.display_alias) or str(d.site.name) or "Victron VRM"
+    return str(p.alias) or str(d.site.name) or "Victron VRM"
 end
 local function charger(d)
     local s=str(d.states.battery_state)
@@ -80,7 +77,7 @@ local function header(ctx,g,a,T,remaining,asleep,t)
     if not sys or sys:lower()==bs:lower() then
         status=T(bs=="--" and "Status unavailable" or bs)
     elseif bs~="--" then status=sys.." · "..T(bs) end
-    text(g,47,104,asleep and 265 or remaining and 308 or 412,status,21,true,"left")
+    text(g,47,104,asleep and 265 or 308,status,21,true,"left")
     if asleep then
         local label=T("Time unknown")
         if d.source.timestamp and a.age then
@@ -95,9 +92,8 @@ end
 function B.stamp(ctx,a)
     local d=a.d
     local T=function(k) return ctx.i18n:t(k) end
-    if d.source.kind=="demo" then return T("Demo data").." · "..T("Refresh every 1 min") end
     local age=a.age
-    if a.err and d.source.kind=="victron_mcp" and d.today and d.today.fetched then
+    if a.err and d.today and d.today.fetched then
         -- One of the two requests can succeed while the other stays cached.
         local clock=ctx.clock:now()
         if clock.valid and clock.epoch_sec then age=math.max(age or 0,clock.epoch_sec-d.today.fetched) end
@@ -127,13 +123,11 @@ local function solar(g,a,V,T)
         bar(g,22,263,v,cap*1000)
         text(g,23,292,68,"0",15,false,"left")
         text(g,222,292,145,(v>cap*1000 and "> " or "")..fmt("%g kW",cap),15,false,"right")
-    elseif a.link and a.link.qrLogin then
+    else
         if dc then measurement(g,22,ac and 276 or 293,T("DC solar"),dc,"DC") end
         if ac then measurement(g,22,dc and 314 or 293,T("AC solar"),ac,"AC") end
         if not dc and not ac then text(g,122,286,204,T("Total PV power"),17) end
         return
-    else
-        text(g,122,276,204,cap==0 and T("Capacity unset") or T("Unavailable"),17)
     end
     local info=dc and ac and fmt("DC %.2f · AC %.2f kW",dc/1000,ac/1000)
         or dc and T("DC solar").."  "..power(dc) or ac and T("AC solar").."  "..power(ac) or T("Total PV power")
@@ -179,8 +173,8 @@ local function loads(g,a,V,T)
         text(g,357,469,199,T("Unavailable"),17)
     end
     local input,output=V("ac_input_w"),V("ac_output_w")
-    if input then measurement(g,257,output and 508 or 519,T("AC input"),input,T("Input")) end
-    if output then measurement(g,257,input and 530 or 519,T("AC output"),output,T("Output")) end
+    if output then measurement(g,257,input and 508 or 519,T("Essential"),output,T("Ess.")) end
+    if input then measurement(g,257,output and 530 or 519,T("Non-Essential"),input,T("Non-E.")) end
 end
 local function today(g,d,T,warning,asleep,clock)
     local t=d.today or {}
@@ -188,7 +182,7 @@ local function today(g,d,T,warning,asleep,clock)
     text(g,18,583,150,T("TODAY"),23,true,"left")
     if warning then
         text(g,462,583,318,warning,15,true,"right")
-    elseif d.source.kind=="victron_mcp" and clock.valid and t.fetched then
+    elseif clock.valid and t.fetched then
         text(g,462,583,265,T("Totals").." · "..readerTime(t.fetched,clock),15,false,"right")
     elseif str(t.updated_at) then
         local tm=t.updated_at:match("T(%d%d:%d%d)")
@@ -210,15 +204,12 @@ function B.draw(ctx,g,a,locked)
     local function V(k) return B.val(d,k) end
     local function T(k) return ctx.i18n:t(k) end
     local focus=not locked and a.focus
-    local asleep=locked and a.link and a.link.qrLogin
     local remaining,warning
-    if a.link and a.link.qrLogin then
-        if not locked then remaining=a.link:due(ctx) end
-        if a.err or a.cached or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
-        elseif not a.age and not locked then warning=T("Time unknown") end
-    end
+    if not locked then remaining=a.link:due(ctx) end
+    if a.err or a.cached or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
+    elseif not a.age and not locked then warning=T("Time unknown") end
     g:clear()
-    header(ctx,g,a,T,remaining,asleep,clock)
+    header(ctx,g,a,T,remaining,locked,clock)
     for i=1,4 do
         local b=B.boxes[i]
         local x,y=b[1],b[2]
@@ -236,14 +227,11 @@ function B.draw(ctx,g,a,locked)
         if not locked then icon(g,"next",x+208,y+26) end
     end
     solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T)
-    today(g,d,T,warning,asleep,clock)
-    if asleep then return end
-    if locked then
-        text(g,240,750,445,T("Unlock to view details"),19,true)
-    else
-        ink.button(g,11,730,224,B.height(a,5),T("Details"),focus==5)
-        ink.button(g,245,730,224,B.height(a,6),T("Settings"),focus==6,true)
+    today(g,d,T,warning,locked,clock)
+    if locked then return end
+    for i=5,6 do
+        local b=B.boxes[i]
+        ink.button(g,b[1],b[2],b[3],b[4],T(i==5 and "Details" or "Settings"),focus==i,i==6)
     end
-    if not remaining then text(g,240,783,451,B.stamp(ctx,a),15) end
 end
 return B

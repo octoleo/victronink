@@ -1,17 +1,9 @@
--- Run with "texlua tests/board_test.lua" from the project root.
--- This is a recording canvas, not a firmware or radio emulator. By default
--- advances are estimated; an optional TSV of codepoint/em advances can refine
--- the measurements and a second argument selects a frame to output as TSV.
+-- The test runner estimates glyph widths. For the offline walkthrough Lupa
+-- supplies font advances and a callback for each recorded drawing operation.
 local base = (arg[0]:match("^(.*[/\\])") or "./").."../reader/"
 package.path = base.."?.lua;"..package.path
 local ink,board,demo = require("lib.ink"),require("lib.board"),dofile(base.."../tests/illustration.lua")
-local widths,selected = {},arg[2]
-if arg[1] then
-    for row in io.lines(arg[1]) do
-        local cp,em = row:match("^(%d+)\t(.+)$")
-        widths[tonumber(cp)] = assert(tonumber(em))
-    end
-end
+local widths = arg[1] or {}
 local function integer(value,lo,hi)
     assert(math.type(value)=="integer" and value>=lo and value<=hi,
            string.format("Expected integer within %d..%d, got %s",lo,hi,tostring(value)))
@@ -28,7 +20,7 @@ local ctx = {
         return {key=key,width=304,height=36}
     end},
     device={radios=function() return {wifi_connected=not offline} end},
-    clock={now=function() return {valid=true,hour=14,minute=32,epoch_sec=45120,offset_minutes=120} end},
+    clock={now=function() return {valid=true,hour=14,minute=32,epoch_sec=demo.source.timestamp,offset_minutes=120} end},
     i18n={t=function(_,k) return k end,locale="en"},fonts={},input={pointer=true}
 }
 function ctx.fonts:size(px,sample)
@@ -55,11 +47,7 @@ local g,frame,frames={},nil,0
 local function record(kind,...)
     frame.count=frame.count+1
     assert(frame.count<=1024,"Too many drawing commands")
-    if selected==frame.name then
-        io.write(kind)
-        for _,v in ipairs({...}) do io.write("\t",tostring(v)) end
-        io.write("\n")
-    end
+    if recordFrame then recordFrame(frame.name,kind,...) end
 end
 local function check(x,y)
     integer(x,0,479); integer(y,0,799)
@@ -115,7 +103,11 @@ function g:text(x,y,s,o)
     local left=x-(o.align=="center" and w//2 or o.align=="right" and w or 0)
     local top=y-f.line_height//2
     check(left,top); check(left+w-1,top+f.line_height-1)
-    frame.labels[s]=true
+    frame.labels[s]={y=y,edge=left+w}
+    if o.align=="right" then
+        frame.values=frame.values or {}
+        frame.values[y]={left=left,value=s}
+    end
     if y==104 then
         if left<100 then frame.status=s else frame.countdown=s end
     end
@@ -131,16 +123,24 @@ function g:text_box(x,y,w,h,s,o)
     local offset=o.align=="center" and w//2 or o.align=="right" and w or 0
     self:text(x+offset,y+h//2,s,o)
 end
-local exported=false
-local function draw(name,data,focus,locked,age,link,err)
+local function checkLoads(f,output,input)
+    local top=f.labels[wide and "Ess." or "Essential"]
+    local bottom=f.labels[wide and "Non-E." or "Non-Essential"]
+    assert(top and bottom and top.y<bottom.y,"Expected Essential above Non-Essential in "..f.name)
+    for label,s in pairs({[top]=output,[bottom]=input}) do
+        local value=f.values[label.y]
+        assert(value and value.value==s and value.left>label.edge,"Load label and reading must fit on one line in "..f.name)
+    end
+end
+local countdown={seconds=45,due=function(self) return self.seconds end}
+local function draw(name,data,focus,locked,age,err)
     frame={name=name,count=0,labels={},bytes=0}
-    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus,link=link,err=err},locked)
+    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age or 0,focus=focus,link=countdown,err=err},locked)
     assert(not (frame.labels["No alarms"] or frame.labels["Alarm"] or frame.labels["Alarms --"]))
     assert(frame.header and frame.header.x==16 and frame.header.y>=16)
     assert(frame.header.right<=340 and frame.header.bottom<=56,"Header overlaps status or site name")
     assert(frame.wifi and not frame.labels["72%"])
     frames=frames+1
-    if selected==name then exported=true end
     for _,label in ipairs({"SOLAR","BATTERY",wide and "AC LOADS" or "CONSUMPTION","GRID","TODAY","14:32"}) do
         assert(frame.labels[label],"Missing dashboard label "..label)
     end
@@ -157,28 +157,39 @@ local function draw(name,data,focus,locked,age,link,err)
     return frame
 end
 local initial=draw("board",demo)
-assert(initial.status=="ESS · Charging" and initial.labels["AC input"] and initial.labels["AC output"])
-draw("locked",demo,1,true)
+assert(initial.status=="ESS · Charging" and initial.countdown=="00:45")
+checkLoads(initial,"2.40 kW","0.00 kW")
+local locked=draw("locked",demo,1,true)
+checkLoads(locked,"2.40 kW","0.00 kW")
+assert(locked.labels["As of 14:32"] and locked.totalsBottom==788)
 for i=1,6 do draw("focus"..i,demo,i) end
 local live={source={kind="victron_mcp"},site={name=string.rep("Long site ",12)},states={},metrics={},today={}}
 local missing=draw("missing",live)
 assert(missing.labels["--"] and not missing.labels["No alarms"] and not missing.labels["0.00 kW"])
-local countdown={qrLogin=true,due=function(self) return self.seconds end}
+assert(not missing.labels.Essential and not missing.labels["Non-Essential"])
+for key,label in pairs({ac_output_w="Essential",ac_input_w="Non-Essential"}) do
+    live.metrics[key]={quality="available",value=0}
+    local f=draw(key,live)
+    local row=assert(f.labels[label])
+    local other=label=="Essential" and "Non-Essential" or "Essential"
+    assert(not f.labels[other] and f.values[row.y].value=="0.00 kW" and row.edge<f.values[row.y].left)
+    live.metrics[key]=nil
+end
 for _,left in ipairs({60,59,30,5,0,300}) do
     countdown.seconds=left
-    local f=draw("countdown"..left,live,5,false,0,countdown)
+    local f=draw("countdown"..left,live,5,false,0)
     assert(f.countdown==string.format("%02d:%02d",left//60,left%60))
 end
 countdown.busy,countdown.seconds=true,58
 live.states={system_state="Discharging",battery_state="discharging"}
-live.today={fetched=44940,updated_at="1970-01-01T12:29:00Z"}
-local busy=draw("refreshing",live,nil,false,61,countdown)
+live.today={fetched=demo.source.timestamp-180,updated_at="2026-12-30T12:29:00Z"}
+local busy=draw("refreshing",live,nil,false,61)
 assert(busy.countdown=="00:58" and busy.status=="Discharging" and busy.labels["Totals · 14:29"])
 offline=true
-local stale=draw("offline",live,nil,false,5,countdown,"Reader offline")
+local stale=draw("offline",live,nil,false,5,"Reader offline")
 assert(stale.disconnected and stale.countdown=="00:58" and stale.labels["Reader offline · 3 min ago"])
 offline=false
-local sleep=draw("sleep",live,nil,true,61,countdown)
+local sleep=draw("sleep",live,nil,true,61)
 assert(sleep.labels["Time unknown"] and not sleep.labels["00:58"])
 assert(not sleep.labels["Unlock to view details"] and sleep.totalsBottom==788)
 -- Simulate wide glyphs when Classic falls back to its smallest system font.
@@ -186,9 +197,9 @@ wide=true
 ink.init(ctx)
 live.metrics.ac_input_w={quality="available",value=123456}
 live.metrics.ac_output_w={quality="available",value=17780}
-local classic=draw("wide-classic",live,4,false,10,countdown)
-assert(classic.labels.Input and classic.labels["123.5kW"])
-assert(classic.labels.Output and classic.labels["17.78 kW"] and classic.countdown=="00:58")
+local classic=draw("wide-classic",live,4,false,10)
+checkLoads(classic,"17.78 kW","123.5kW")
+assert(classic.countdown=="00:58")
 wide=false
 ink.init(ctx)
 for name,value in pairs({battery_soc_percent=100,grid_power_w=415,pv_power_w=0,ac_loads_w=6400}) do
@@ -199,32 +210,41 @@ live.metrics.grid_power_w.value=0
 assert(draw("zero",live,nil,false,0).labels.BALANCED)
 -- Representative states for each detail page and the settings list.
 local screens=require("lib.screens")
-local imported={source={kind="demo"},site=demo.site,today=demo.today,
-    states={battery_state="Discharging",system_state="ESS",has_alarm=false},metrics={}}
+local imported={source=demo.source,site=demo.site,today=demo.today,
+    states={battery_state="Discharging",system_state="ESS"},metrics={}}
 for key,m in pairs(demo.metrics) do imported.metrics[key]=m end
 for key,value in pairs({pv_power_w=0,pv_ac_w=0,pv_dc_w=0,grid_power_w=1480,grid_current_a=6.4,
-                        battery_soc_percent=63,battery_power_w=-920,battery_voltage_v=51.7,battery_current_a=-17.8}) do
+                        ac_output_w=1640,ac_input_w=760,battery_soc_percent=63,battery_power_w=-920,
+                        battery_voltage_v=51.7,battery_current_a=-17.8}) do
     imported.metrics[key]={value=value,quality="available"}
 end
 local absent={source={kind="victron_mcp"},site=demo.site,states={},metrics={},today={}}
-assert(draw("importing",imported).labels.IMPORTING)
+local importing=draw("importing",imported)
+assert(importing.labels.IMPORTING)
+checkLoads(importing,"1.64 kW","760 W")
 assert(draw("unavailable",absent).labels["--"])
 for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absent}}) do
     for i=0,6 do
         local name=pair[1].."-"..i
         frame={name=name,count=0,labels={},bytes=0}
-        local state={p={solar=10,grid=5,load=5,awake=i==6,url="",alias=""},d=pair[2],detail=i,link={}}
+        local state={p={solar=10,grid=5,load=5,awake=i==6,alias=""},d=pair[2],detail=i,age=0,
+                     link={connected=true,choice=demo.site}}
         g:clear()
         if i<5 then
             screens.details(ctx,g,state)
             assert(frame.labels["Dashboard"] and frame.labels[i==0 and "Details" or board.names[i]])
+            if i==4 then
+                if pair[2]==demo then checkLoads(frame,"2.40 kW","0.00 kW")
+                elseif pair[2]==imported then checkLoads(frame,"1.64 kW","760 W")
+                else assert(frame.labels.Unavailable and not frame.labels.Essential and not frame.labels["Non-Essential"]) end
+            end
         else
             screens.settings(ctx,g,state)
             assert(frame.labels["Back"] and frame.labels["Use as sleep screen"])
+            assert(frame.labels["Refresh VRM"] and frame.labels["Change installation"] and frame.labels["Sign out"])
             if state.p.awake then assert(frame.labels["On"]) end
         end
         frames=frames+1
-        if selected==name then exported=true end
     end
 end
 -- Check QR setup independently of the installed public registration.
@@ -232,6 +252,8 @@ local deployment=require("lib.deployment")
 deployment.origin,deployment.client_id="https://victronink.example.test","reader-test"
 ctx.clock.millis=function() return 1000 end
 ctx.device.display=function() return {dark=false} end
+local sites={}
+for i=1,8 do sites[i]={id=100000000+i,name=string.rep("Long installation ",3)} end
 for _,case in ipairs({
     {"connect","Show QR code",{remember=true}},
     {"connect","Creating QR code...",{pair={}}},
@@ -239,44 +261,22 @@ for _,case in ipairs({
     {"connect","New code",{err="QR code expired"}},
     {"setup","Pairing setup pending",{}},
     {"settings","Stay signed in",{remember=true}},
-    {"settings","Refresh VRM",{qrLogin=true,connected=true,choice={name="Home"}},10},
-    {"disconnect","Sign out on this reader?",{qrLogin=true,connected=true},2},
-    {"disconnect","Disconnect",{connected=true}},
+    {"settings","Refresh VRM",{connected=true,choice={name="Home"}},10},
+    {"disconnect","Sign out on this reader?",{connected=true},2},
+    {"connect","Try again",{connected=true,err="VRM unavailable"}},
+    {"connect","Connecting...",{connected=true,busy=true}},
+    {"connect","Unlock to connect",{},1,nil,true},
+    {"connect","Waiting for readings",{connected=true},1,nil,true},
+    {"sites","Next",{sites=sites,site=sites[1].id}},
+    {"sites","100000008",{sites=sites,site=sites[8].id},1,8},
 }) do
     frame={name="signin-"..frames,count=0,labels={},bytes=0}
-    screens[case[1]](ctx,g,{link=case[3],focus=case[4] or 1,p={solar=0,grid=5,load=5,alias=""}})
-    assert(frame.labels[case[2]],"Missing pairing label "..case[2])
-    if case[3].qrLogin then assert(frame.labels["Sign out"]) end
-    frames=frames+1
-    if selected==frame.name then exported=true end
-end
-package.loaded["lib.signin"]=dofile(base.."../legacy/lib/signin.lua")
-screens=dofile(base.."lib/screens.lua")
--- Setup, account changes and the lock fallback use the same recording canvas.
-local sites={}
-for i=1,8 do sites[i]={id=100000000+i,name=string.rep("Long installation ",3)} end
-for _,case in ipairs({
-    {"connect","Enter VRM token",{}},
-    {"connect","Try again",{connected=true,err="VRM unavailable"}},
-    {"connect","Connecting...",{busy=true}},
-    {"connect","Unlock to connect",{},true},
-    {"disconnect","Disconnect",{connected=true}},
-    {"sites","Next",{sites=sites}},
-    {"sites","100000008",{sites=sites},false,8},
-    {"settings","Change installation",{connected=true}},
-    {"connect","Token supplied by Studio",{busy=true,configId="configured"}},
-    {"connect","Change the token in Studio.",{configId="configured",err="Token rejected by VRM"}},
-    {"connect","Connect VRM",{configId="configured",paused=true}},
-    {"settings","Studio",{configId="configured"}},
-    {"disconnect","Clears readings. The app keeps the token.",{connected=true,configId="configured"}}
-}) do
-    frame={name="setup-"..frames,count=0,labels={},bytes=0}
-    ctx.lock=case[4] and {net=false} or nil
-    local state={link=case[3],start=case[5] or 1,focus=1,p={solar=0,grid=5,load=5,alias=""}}
+    ctx.lock=case[6] and {net=false} or nil
+    local state={link=case[3],start=case[5] or 1,focus=case[4] or 1,p={solar=0,grid=5,load=5,alias=""}}
     screens[case[1]](ctx,g,state)
-    assert(frame.labels[case[2]],"Missing setup label "..case[2])
+    assert(frame.labels[case[2]],"Missing pairing label "..case[2])
     frames=frames+1
-    if selected==frame.name then exported=true end
 end
-if selected then assert(exported,"Unknown frame")
-else print(("Dashboard passed %d frames, %d demo commands, %d demo text bytes"):format(frames,initial.count,initial.bytes)) end
+if not recordFrame then
+    print(("Dashboard passed %d frames, %d sample commands, %d sample text bytes"):format(frames,initial.count,initial.bytes))
+end

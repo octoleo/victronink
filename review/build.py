@@ -8,12 +8,12 @@ from canvas import Canvas, configure
 SCENES = {"board":"Exporting", "importing":"Importing", "unavailable":"Missing data", "locked":"Sleep screen"}
 NOTES = {
   'board': 'The panels produce 8.40 kW. The battery charges while 4.80 kW goes to the grid.',
-  'importing': 'With no solar output, the battery supplies 920 W and the grid supplies the remaining 1.48 kW.',
+  'importing': 'The battery supplies 920 W and the grid supplies 1.48 kW. Essential loads use 1.64 kW and non-essential loads use 760 W.',
   'unavailable': 'Dashes mark missing readings. Compare them with the measured zero on the importing screen.',
-  'locked': 'The same readings stay visible while locked. Choose another view to return to the interactive dashboard.'
+  'locked': 'The sleep screen shows the last report time and larger daily totals. Choose another view to return to the interactive dashboard.'
 }
 DETAILS = ['Summary','Solar','Battery','Grid','Consumption']
-BOXES = [(10,130,225,213), (245,130,225,213), (10,350,225,202), (245,350,225,202), (11,730,224,39), (245,730,224,39)]
+BOXES = [(10,130,225,213), (245,130,225,213), (10,350,225,202), (245,350,225,202), (11,730,224,58), (245,730,224,58)]
 DEFS={}
 def glyph(m):
     transform,outline=m.groups()
@@ -44,7 +44,7 @@ def controls(scene,page):
         nxt=(page+1)%5
         return out+hotspot(scene,"Dashboard",(12,717,222,56))+hotspot(f"{scene}-{nxt}",DETAILS[nxt],(246,717,222,56))
     return out+hotspot("locked","View sleep screen",(12,88,456,67))+hotspot(
-        f"{scene}-{11-page}","Preview awake mode "+("on" if page==5 else "off"),(12,155,456,67))+hotspot(scene,"Back",(12,723,456,55))
+        f"{scene}-{11-page}","Preview awake mode "+("on" if page==5 else "off"),(12,155,456,67))+hotspot(scene,"Back",(12,723,222,55))
 
 def make_frame(scene,page):
     key=scene if page is None else f"{scene}-{page}"

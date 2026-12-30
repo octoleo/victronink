@@ -23,7 +23,7 @@ The reader exchanges the code directly at Victron, requests read-only `vrm:read`
 - **Settings → Refresh VRM** starts a new MCP session and fetches live readings and Today for the selected installation. It keeps you signed in.
 - **Settings → Sign out** asks for confirmation, clears the local login and saved readings, and requests revocation from Victron. If the request fails, check access in VRM. To switch accounts, choose **Show QR code** and sign in with the new account on your phone.
 - Studio preview networking passes through Studio’s proxy. Use a trusted preview session. Keep login links, registration responses, access tokens, backups and logs private.
-- The QR reader ignores older personal tokens. The [token build](legacy) remains available separately. Remove any old token from Studio and revoke it in VRM when switching. The [original Python pilot](service) is independent.
+- QR sign-in is the only supported login. If you previously entered a personal token in an older build, revoke it in VRM and remove the saved value from Studio. Updating the reader cannot revoke a separate personal token.
 
 ## Pairing service
 
@@ -37,7 +37,7 @@ Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker
 
 The numeric countdown shows when the reader will next try to update. It runs during requests and outages. To limit E Ink redraws it ticks every five seconds, then every second for the last five seconds. Wi-Fi status sits above the reader clock. The battery gauge shows the installation battery.
 
-Every minute the reader requests live readings with `get_live_status` and the installation’s local-day totals with `get_energy_stats`. Both use the selected VRM installation ID. The **System overview** readings include DC and AC solar power and consumption on the AC input and output when available. Detail pages omit missing values and keep measured zeros. Set the installed solar capacity in **Settings** to show the rating and scale. Grid export is negative.
+Every minute the reader requests live readings with `get_live_status` and the installation’s local-day totals with `get_energy_stats`. Both use the selected VRM installation ID. The **System overview** readings include DC and AC solar power and consumption on the AC input and output when available. The Consumption card lists **Essential** (output-side loads) above **Non-Essential** (input-side loads). These are the loads measured on each side of the inverter. The large number is total AC consumption reported by Victron. Detail pages omit missing values and keep measured zeros. Set the installed solar capacity in **Settings** to show the rating and scale. Grid export is negative.
 
 When Wi-Fi drops, Victronink keeps the last readings and shows their age. It retries every minute and resumes automatically when it can reach Victron. A server retry deadline can extend the countdown. The app only lists installations on sign-in and when you choose **Change installation**. It makes no equipment changes.
 
@@ -58,10 +58,11 @@ python -m pip install -r tests/requirements.txt
 python test.py --reader
 ```
 
-For the full suite use Node.js 24 as well. This runs the Worker in Cloudflare’s local runtime, tests the actual reader handoff with simulated Victron replies and checks the original pilot with SQLite and temporary PostgreSQL. Run as a regular user.
+For the full suite, also install Node.js 24. The suite runs the Worker locally, checks the public registration helper offline and exercises QR pairing through the reader and Worker with simulated Victron replies.
 
 ```bash
-python -m pip install -r service/requirements.txt pgserver==0.1.4
 (cd worker && npm ci && npx wrangler deploy --dry-run)
-ENERGY_TEST_POSTGRES=1 python test.py
+python test.py
 ```
+
+See the [walkthrough checks](review/README.md) for optional offline rendering and navigation tests.

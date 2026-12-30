@@ -76,7 +76,8 @@ async function phone(request, env, origin, id) {
   if (request.method === "GET") {
     const match = await pair.preview(origin);
     if (!match) return expired();
-    const csrf = random();
+    // A second scan in this browser must not invalidate the first confirmation form.
+    const csrf = browserSecret(request, id) || random();
     return confirm(match, csrf, cookie(id, csrf));
   }
   const form = await body(request, "application/x-www-form-urlencoded");

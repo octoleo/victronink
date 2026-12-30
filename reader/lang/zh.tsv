@@ -7,8 +7,6 @@ Charging	充电中
 Discharging	放电中
 Idle	空闲
 Status unavailable	状态未知
-Demo data	演示数据
-Refresh every 1 min	每分钟刷新
 Just now	刚刚
 min ago	分钟前
 Time unknown	时间未知
@@ -18,21 +16,21 @@ Saved data	已存数据
 Latest report	最新数据
 1 min refresh	每分钟刷新
 Total PV power	光伏总功率
-Capacity unset	未设置容量
 Unavailable	暂无数据
 EXPORTING	向电网馈电
 IMPORTING	从电网取电
 BALANCED	平衡
 Export	馈电
 Import	取电
-AC input	交流输入
-AC output	交流输出
+Essential	重要
+Non-Essential	非重要
+Ess.	重要
+Non-E.	非重要
 Totals	总计
 Solar	太阳能
 Consumed	用电量
 From grid	从电网取电
 To grid	向电网馈电
-Unlock to view details	解锁以查看详情
 Details	详情
 Settings	设置
 Use as sleep screen	设为锁屏
@@ -44,14 +42,12 @@ AC load scale	交流负载量程
 Change installation	切换站点
 Choose	选择
 Connect VRM	连接 VRM
-Disconnect reader	断开阅读器
 On	已开启
 Off	已关闭
 Unset	未设置
 Automatic	自动
 Open	打开
 Review	查看
-Set up	设置
 Connecting...	正在连接
 Wi-Fi wakes use extra battery.	定时联网会增加耗电量。
 Books use their own static sleep cover.	阅读时使用静态锁屏封面。
@@ -73,7 +69,6 @@ Frequency	频率
 Generator	发电机
 DC system	直流系统
 Positive imports, negative exports	正值表示取电，负值表示馈电
-Dashes indicate unavailable readings.	短横线表示数据不可用。
 Dashboard	概览
 Summary	摘要
 Choose installation	选择站点
@@ -87,14 +82,11 @@ Cancel	取消
 Read-only Victron dashboard	Victron 只读仪表板
 Unlock to connect	解锁以连接
 Waiting for readings	正在等待数据
-Disconnect from Victron?	断开与 Victron 的连接？
-Disconnect	断开连接
 Enter 0.1 to 9999 kW	请输入 0.1 至 9999 千瓦
 Check reader storage	请检查阅读器存储
 Solar capacity (kW)	光伏容量（千瓦）
 Grid scale (kW)	电网量程（千瓦）
 AC load scale (kW)	交流负载量程（千瓦）
-Reconnect Victron	重新连接 Victron
 Reader offline	阅读器离线
 Request timed out	请求超时
 Set the reader clock	请设置阅读器时间
@@ -145,5 +137,3 @@ Sign out	退出登录
 Sign out on this reader?	要在本设备上退出登录吗？
 Refresh VRM	刷新 VRM
 VRM refreshed	VRM 已刷新
-Input	输入
-Output	输出

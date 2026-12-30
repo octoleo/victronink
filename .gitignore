@@ -4,7 +4,6 @@ __pycache__/
 .env*
 *.key
 *.sqlite3*
-pilot-reader/
 *.registration.json
 *.pem
 *.p12
