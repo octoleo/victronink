@@ -1,4 +1,5 @@
 """Verify links, hit areas, accessibility labels and offline asset references."""
+from base64 import b64encode
 from lxml import html
 from pathlib import Path
 import re,itertools,argparse
@@ -17,8 +18,11 @@ assert len(ids)==len(set(ids))
 for use in document.xpath("//use/@href"):
     assert use.startswith("#glyph-") and use[1:] in ids
 n=0
+brand=Path(__file__).resolve().parents[1]/"reader"/"assets"/"brand_header.png"
+header="data:image/png;base64,"+b64encode(brand.read_bytes()).decode("ascii")
 for name,frame in frames.items():
-    assert frame.xpath("./aside/h1/text()")==["victronink"]
+    assert frame.xpath("./aside/h1/text()")==["Victronink"]
+    assert frame.xpath(".//image/@href")==([header] if "-" not in name else [])
     assert len(frame.xpath('.//div[@class="display"]/svg'))==1
     nav=[item[1:] for item in frame.xpath('.//nav/a/@href')]
     assert nav==["board","importing","unavailable","locked"]

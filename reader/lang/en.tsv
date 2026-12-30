@@ -1,4 +1,3 @@
-HOME ENERGY	HOME ENERGY
 SOLAR	SOLAR
 BATTERY	BATTERY
 GRID	GRID
@@ -44,10 +43,10 @@ Display name	Display name
 Solar capacity	Solar capacity
 Grid scale	Grid scale
 AC load scale	AC load scale
-Manage on phone	Manage on phone
+Change installation	Change installation
+Choose	Choose
 Connect VRM	Connect VRM
 Disconnect reader	Disconnect reader
-Service address	Service address
 On	On
 Off	Off
 Unset	Unset
@@ -79,50 +78,68 @@ Positive imports, negative exports	Positive imports, negative exports
 Dashes indicate unavailable readings.	Dashes indicate unavailable readings.
 Dashboard	Dashboard
 Summary	Summary
-Scan with your phone	Scan with your phone
-Manage this reader	Manage this reader
-Open the link once, then return here.	Open the link once, then return here.
-Confirm the matching code on your phone.	Confirm the matching code on your phone.
-Expires in	Expires in
-Link expired	Link expired
+Choose installation	Choose installation
+Installation	Installation
+VRM ID	VRM ID
+Previous	Previous
+Next	Next
+No installations found	No installations found
 Try again	Try again
 Cancel	Cancel
 Read-only Victron dashboard	Read-only Victron dashboard
 Unlock to connect	Unlock to connect
 Waiting for readings	Waiting for readings
-Remove this reader's access?	Remove this reader's access?
-This clears the saved readings.	This clears the saved readings.
+Disconnect from Victron?	Disconnect from Victron?
 Disconnect	Disconnect
-Service HTTPS origin	Service HTTPS origin
-Enter an HTTPS origin without a path	Enter an HTTPS origin without a path
 Enter 0.1 to 9999 kW	Enter 0.1 to 9999 kW
 Check reader storage	Check reader storage
 Solar capacity (kW)	Solar capacity (kW)
 Grid scale (kW)	Grid scale (kW)
 AC load scale (kW)	AC load scale (kW)
-Invalid service response	Invalid service response
 Reconnect Victron	Reconnect Victron
-Invalid HTTPS service	Invalid HTTPS service
-Cannot read storage	Cannot read storage
-Pair this reader again	Pair this reader again
 Reader offline	Reader offline
 Request timed out	Request timed out
 Set the reader clock	Set the reader clock
-Cannot reach service	Cannot reach service
-Service busy	Service busy
-Service unavailable	Service unavailable
-No service configured	No service configured
 Network unavailable	Network unavailable
 Network busy	Network busy
-Saved readings	Saved readings
 Cannot save readings	Cannot save readings
-Timer unavailable	Timer unavailable
-Connection denied	Connection denied
-Cannot create QR code	Cannot create QR code
-Pairing will expire	Pairing will expire
-Disconnect failed	Disconnect failed
 Connect your installation	Connect your installation
+Invalid VRM response	Invalid VRM response
+VRM response too large	VRM response too large
+VRM access denied	VRM access denied
+Cannot reach VRM	Cannot reach VRM
+Token rejected by VRM	Token rejected by VRM
+VRM busy	VRM busy
+VRM unavailable	VRM unavailable
+Stay signed in	Stay signed in
+Setup instructions	Setup instructions
+The app owner sets this up once.	The app owner sets this up once.
+This build needs a registered callback.	This build needs a registered callback.
+Have your phone ready.	Have your phone ready.
+Stay signed in on this reader	Stay signed in on this reader
+Sign out when you leave	Sign out when you leave
+Show QR code	Show QR code
+New code	New code
+Scan with your phone	Scan with your phone
 Scan the QR code with your phone	Scan the QR code with your phone
-Sign in with Victron	Sign in with Victron
-Choose your VRM installation	Choose your VRM installation
-Set the pairing service address to begin.	Set the pairing service address to begin.
+Check this code on your phone.	Check this code on your phone.
+Sign in to Victron and approve access.	Sign in to Victron and approve access.
+Sign in to Victron	Sign in to Victron
+Approve read-only access	Approve read-only access
+Minutes left	Minutes left
+Creating QR code...	Creating QR code...
+Finishing sign-in...	Finishing sign-in...
+Access declined	Access declined
+Pairing setup pending	Pairing setup pending
+Invalid login response	Invalid login response
+Sign in again	Sign in again
+Victron login failed	Victron login failed
+Unexpected access permissions	Unexpected access permissions
+Cannot start login	Cannot start login
+QR code expired	QR code expired
+Cannot create QR code	Cannot create QR code
+Retrying connection	Retrying connection
+Check access in VRM	Check access in VRM
+Renewing login	Renewing login
+Removes your login and saved readings.	Removes your login and saved readings.
+Also requests revocation from Victron.	Also requests revocation from Victron.

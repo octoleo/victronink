@@ -1,55 +1,66 @@
-# victronink
+# Victronink
 
-A read-only Victron VRM dashboard for the Xteink X4 Classic and X4 Pro. The 480 × 800 e-ink screen shows solar generation, battery charge, grid flow, household consumption and daily energy totals. Each card opens a detail view.
+A read-only [Victron VRM](https://vrm.victronenergy.com/) energy dashboard for Xteink X4 Classic and X4 Pro. The dashboard shows solar, battery, grid, consumption and daily energy. Tap a card or use the direction keys and OK for details.
 
-**Development build 0.1.0** starts unpaired. The reader contains no sample installation, account credentials or preset service address. Live sign-in needs an operator-hosted HTTPS service with a Victron OAuth registration. An InkApp Studio session lets you run the reader UI. The service runs separately.
+[Dashboard illustration](art/dashboard.png) · [Reader source](reader) · [Cloudflare setup](worker) · [Validation](VALIDATION.md)
 
-## First connection
+## Sign in with a phone
 
-1. Deploy the [Python service](service/README.md) behind HTTPS with [PostgreSQL](service/POSTGRES.md). Register the callback at the same public origin with path `/oauth/callback`. Use the registration utility once per deployment.
-2. Run `python prepare_reader.py "$ENERGY_ORIGIN" pilot-reader` from the repository root to create a reader pinned to the deployed service. Only its public address goes into the app. The unconfigured development project also accepts this address under **Settings → Service address**.
-3. Open **Connect VRM**, scan the QR code and compare the six digits. On the phone, sign in to Victron and grant read access. Choose the installation and confirm it.
-4. The reader opens **HOME ENERGY** when a snapshot arrives. It continues over Wi-Fi without the phone. Under **Settings**, choose **Manage on phone** to switch installations or **Disconnect reader** to remove access.
+1. Open Victronink on a Wi-Fi connected reader. Choose **Show QR code**. On a shared reader, first turn off **Settings → Stay signed in**.
+2. Scan the QR code with an iPhone or Android camera. Check that the six digits on the phone match the reader and tap **Continue to Victron**. Only approve a code you requested on your own reader.
+3. Sign in on Victron’s website and approve **read-only** access. Keep the same browser open throughout. Return to the reader.
+4. A single installation opens automatically. Choose one if several appear. **Settings → Change installation** reopens the list.
 
-Never enter a Victron password, API key or token on the reader. The reader stores its own credential and last snapshot. The service keeps upstream grants encrypted.
+A code lasts ten minutes. If you cancel, lose the connection during collection or receive an expired code, request a new one. **Pairing setup pending** means the build still needs an operator to register the real address and supply the public client ID. The reader shows no synthetic login link.
 
-## InkApp Studio
+## What goes where
 
-Use compatible Gancao firmware and the XTApp 2.42 API. Pass only the absolute path of [reader](reader) or the generated `pilot-reader` directory to Studio. The public project includes the foreground and lock entries, Lua modules, English and Chinese translations and the app icon.
+The Cloudflare Worker temporarily matches the phone with the correct reader. The phone sees only the browser link and matching digits. The reader generates its own PKCE verifier and a separate polling secret. Once Victron redirects the browser to the Worker, the reader can collect the single-use approval code for up to 60 seconds. The Worker deletes the active record on collection. It never makes dashboard requests or exchanges the code.
 
-Install the [international XTApp Studio MCP](https://github.com/linchuanXu/xtapp-studio-mcp-intl) following its AGENTS.md. For [InkApp Studio](https://inkapp.xteink.com/studio), set `XTAPP_STUDIO_CONTROL_URL=https://inkapp.xteink.com` in the MCP process environment. Start a fresh MCP process. Call `run_xtapp_preview` with `projectDir` and device `x4_pro` or `x4_classic`. Sign in at the exact returned URL and keep it open. Run the project again and check `get_xtapp_preview_status`. Use `restart_xtapp_preview` when switching device models so the worker reloads the correct input capabilities.
+The reader exchanges the code directly at Victron, requests read-only `vrm:read` access for [Victron MCP](https://mcp.victronenergy.com/mcp), and renews access with Victron. A paired reader can refresh when the Worker is unavailable. Signing in again requires the Worker. This flow needs no phone app, personal token entry or hosted Python service.
 
-For an offline walkthrough with illustrative readings, see [review](review). The [validation notes](VALIDATION.md) separate Studio checks, automated tests and field tests.
+- Saved credentials and readings use AES-GCM bound to this reader’s app identifier and the deployment. The identifier is not a hardware secret. Protect the device and storage card. Turning off **Stay signed in** keeps the login and readings in memory for this session and disables saved sleep updates.
+- **Disconnect reader** clears the local login and readings and asks Victron to revoke the refresh token. If the request fails, check access in VRM. A lost device also requires remote revocation.
+- Studio preview networking passes through Studio’s proxy. Use a trusted preview session. Keep login links, registration responses, access tokens, backups and logs private.
+- The QR reader ignores older personal tokens. The [token build](legacy) remains available separately. Remove any old token from Studio and revoke it in VRM when switching. The [original Python pilot](service) is independent.
 
-## Controls
+## Set up one deployment
 
-- **Pro** users can tap any of the four cards, Details or Settings. The top left arrow and bottom dashboard button return from details.
-- **Classic** users can move between columns with Left and Right and between rows with Up and Down. OK selects. Back returns to the prior view or exits from the dashboard.
-- **Details** opens a summary. The lower right control cycles through Solar, Battery, Grid, Consumption and Summary.
-- **Settings** includes the sleep screen, keep awake, installation alias and scales. A solar capacity of zero disables the percentage bar. The grid and consumption scales initially use 5 kW. Set them for the installation. Changing installation clears the old alias and custom scales.
-- The upper battery indicator belongs to the reader. The battery card is the Victron system battery. Grid export draws toward the left. Grid import draws toward the right.
+Use the [step-by-step Worker guide](worker/README.md). Cloudflare uses the repository’s default branch, `main`. Set **Advanced settings → Path** to `worker`. Keep the public address stable. One operator registers the exact HTTPS address ending in `/oauth/callback` for all readers of this build. End users need no Cloudflare account.
 
-## Data and power
+Once the operator has verified the registration, run these commands on the same computer from the repository root. Use the Worker origin without a path. The first command prompts for it.
 
-The foreground and lock-screen scripts use the same display code and data cache. A connected reader requests a snapshot on opening when due and then normally once per minute. The status line refers to the newest value reported by VRM. A slow upload, network loss or provider backoff can delay readings. The last available frame keeps its original time. Missing readings use dashes. The service requests daily kWh separately every 15 minutes during active use, using the installation's date. The Today timestamp uses UTC.
+```bash
+read -rp "Worker origin: " origin
+python3 service/register_public.py --origin "$origin" --configure-reader
+python3 service/register_public.py --origin "$origin" --show-id
+```
 
-The offline walkthrough includes the reference illustration's alarm indicator, electrical details and AC/DC splits. The pilot's primary status response lacks those fields. Live mode leaves them unavailable or uses a verified aggregate label. There are no controls for changing an inverter, ESS or any other Victron setting.
+Only the origin and public client ID go into `reader/lib/deployment.lua`. Supply the same public ID as `CLIENT_ID` in the Worker’s runtime settings. Never publish the full registration response. The setup script runs locally and only `--apply` contacts Victron. A working `/health` confirms the Worker configuration. Check the complete flow with a real login before releasing the app.
 
-**Use as sleep screen** asks for the system's confirmation. Each eligible wake can fetch one snapshot, draw one frame and return to sleep. Unlock to interact. Running Wi-Fi every minute shortens battery life. Unplugged readers below 20% and repeated Wi-Fi failures can suspend lock-screen networking. After three consecutive connection failures, unlock and lock again. Locking in the system book reader uses the static cover. **Keep dashboard awake** controls foreground idle behaviour separately.
+## Dashboard
 
-## Reproduce the tests
+Current readings come from `get_live_status` about once a minute. Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. `list_installations` is used on login and site change. The app makes no equipment changes. Dashes mean a reading is missing. Alarm status, phase details and the AC/DC solar split may be unavailable through MCP. Set the solar capacity in Settings to show a scale. Grid export is negative. The battery at top right belongs to the reader.
 
-Run these commands from the victronink repository root on Linux with Python 3.12 and time zone data.
+**Settings** also controls display name, scales, keep-awake mode and the sleep screen. The device may suspend Wi-Fi wake-ups while reading or on low battery. Saved readings keep their report time. The reader backs off on failures and respects server retry delays. The [header artwork](art/energy.svg) is shared with the launcher icons.
+
+## Studio and tests
+
+Use compatible Gancao firmware with XTApp API 2.42. Follow the [international XTApp Studio MCP instructions](https://github.com/linchuanXu/xtapp-studio-mcp-intl) and set `XTAPP_STUDIO_CONTROL_URL=https://inkapp.xteink.com` for [InkApp Studio](https://inkapp.xteink.com/studio). Pass the absolute path to **reader** as `projectDir` to `run_xtapp_preview`. Choose `x4_pro` or `x4_classic`. Open the exact session URL, sign in and rerun the project. Use the [offline walkthrough](review) for a visual demonstration with illustrative readings.
+
+Run the reader tests on Linux with Python 3.12.
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r service/requirements.txt -r tests/requirements.txt
-python test.py
+python -m pip install -r tests/requirements.txt
+python test.py --reader
 ```
 
-The tests run the real Lua code under Lua 5.5 with controlled input, storage and network callbacks. The API test joins it to FastAPI in process and drives the phone forms. The separate layout recorder checks 34 frames, including empty and zero readings. To include temporary PostgreSQL, install pgserver as described in the database guide and run `ENERGY_TEST_POSTGRES=1 python test.py` as a regular user.
+For the full suite use Node.js 24 as well. This runs the Worker in Cloudflare’s local runtime, tests the actual reader handoff with simulated Victron replies and checks the original pilot with SQLite and temporary PostgreSQL. Run as a regular user.
 
-## Pilot limits
-
-The development app ID is `victronink`. Confirm the final store identity before release. Before release, verify the registered OAuth callback, refresh and revocation with Victron, confirm polling volume, and test both devices for font fit, TLS, QR scanning, lock timing and power use. The pilot uses one grant per reader and a single service process. Shared ownership and lost-reader recovery remain future work. The included Docker recipe requires a separate container build check. Nothing in this repository deploys a service, installs an app on a reader or publishes to the store.
+```bash
+python -m pip install -r service/requirements.txt pgserver==0.1.4
+(cd worker && npm ci && npx wrangler deploy --dry-run)
+ENERGY_TEST_POSTGRES=1 python test.py
+```

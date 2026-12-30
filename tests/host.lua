@@ -1,7 +1,15 @@
--- Small fakes for input, time and storage. All requests go to a TestClient.
+-- Small fakes for input, time and storage. The test controls all HTTP replies.
 package.path=reader.."/?.lua;"..package.path
 local tasks, ms = {},0
 ctx={
+    package={image=function(_,key)
+        if has_asset(key) then return {key=key} end
+        return nil,"not_found"
+    end},
+    hash={sha256=function(_,s) return sha256(s) end},
+    hex={encode=function(_,s)
+        return (s:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
+    end},
     json={null=null, encode=function(_,t) return encode(t) end, decode=function(_,s) return decode(s) end},
     storage={read=function(_,k) return read(k),"not_found" end,
              write=function(_,k,v) write(k,v); return true end,
@@ -11,11 +19,11 @@ ctx={
     fonts={size=function(_,px) return {line_height=px,measure=function(_,s)
         return math.floor(utf8.len(s)*px*.55)
     end} end},
-    clock={now=function() return {epoch_sec=os.time()+ms//1000,valid=true,hour=14,minute=32} end,
+    clock={now=function() return {epoch_sec=(epoch or os.time())+ms//1000,valid=true,hour=14,minute=32} end,
            millis=function() return ms end},
     lock=lock and {net=network} or nil,lockscreen={is_default=function() return sleeping end,
         set_default=function() sleeping=true end, clear_default=function() sleeping=false end},
-    input={pointer=touch,keys={ok=not touch},text=function(_,opts,cb) cb(ctx,answer) end},
+    input={pointer=touch,keys={ok=not touch},text=function(_,opts,cb) prompt=opts; cb(ctx,answer) end},
     i18n={t=function(_,s) return translations[s] or s end}, invalidate=function() end,
     qr={encode=function(_,s) qr=s; return {width=260,release=function() qr=nil end} end},
     net=network and {request=function(_,req,cb)
@@ -42,13 +50,16 @@ function advance(seconds)
     end
     error("Timer loop")
 end
-local canvas=setmetatable({text=function(_,x,y,s) table.insert(labels,s) end,
+local canvas=setmetatable({image=function(_,img,x,y)
+        if img.key then images[img.key]={x=x,y=y} end
+    end,
+    text=function(_,x,y,s) table.insert(labels,s) end,
     text_box=function(_,x,y,w,h,s) table.insert(labels,s) end},
     {__index=function(_,k)
         assert(({rect=1,line=1,polyline=1,circle=1,arc=1,clear=1,image=1})[k],k)
         return function() end
     end})
-function frame() labels={}; on_draw(ctx,canvas) end
+function frame() labels={}; images={}; on_draw(ctx,canvas) end
 function tap(x,y) return on_input(ctx,{type="pointer",gesture="tap",phase="up",x=x,y=y}) end
 function key(k)
     local a=on_input(ctx,{type="key",key=k,phase="down"})
@@ -57,3 +68,30 @@ function key(k)
     return a
 end
 function reply(res) local cb=assert(job).cb; job=nil; cb(ctx,res) end
+
+-- Pass binary strings across Lupa's UTF-8 boundary as hex in the test harness.
+local function hex(s) return ctx.hex:encode(s) end
+local function unhex(s)
+    if s then return (s:gsub("%x%x",function(h) return string.char(tonumber(h,16)) end)) end
+end
+ctx.random={bytes=function(_,n) return random_bytes(n) end}
+ctx.base64={encode=function(_,raw,opts) return b64(hex(raw),opts and opts.url) end}
+ctx.url={query=function(_,t) return query(t) end}
+ctx.device.id_for_app="0123456789abcdef0123456789abcdef"
+ctx.crypto={
+    aes_gcm_encrypt=function(_,key,iv,plain,aad)
+        return encrypt(hex(key),hex(iv),plain,aad)
+    end,
+    aes_gcm_decrypt=function(_,key,iv,cipher,aad)
+        return decrypt(hex(key),hex(iv),hex(cipher),aad)
+    end,
+}
+local get,put=ctx.storage.read,ctx.storage.write
+function ctx.storage:read(name)
+    local data,why=get(self,name)
+    if name:match("%.bin$") then return unhex(data),why end
+    return data,why
+end
+function ctx.storage:write(name,data)
+    return put(self,name,name:match("%.bin$") and hex(data) or data)
+end

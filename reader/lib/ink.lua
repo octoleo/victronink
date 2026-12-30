@@ -2,12 +2,19 @@
 local I = {}
 local sizes = {15,17,19,21,23,26,29,34,38,44,50,56,62}
 local fonts = {}
+local brand
 local round = function(x) return math.floor(x + .5) end
 function I.init(ctx)
     if not ctx.lock and ctx.budget then ctx.budget:extend() end
+    brand=ctx.package:image("brand_header")
     for _,px in ipairs(sizes) do
         fonts[px] = ctx.fonts:size(px, px>44 and "0123456789.%" or "A") or ctx.fonts.medium
     end
+end
+-- Native-size artwork keeps the cable and lettering identical across fonts.
+function I.brand(g,x,y)
+    if brand then g:image(brand,x,y-18)
+    else I.text(g,x,y,304,"Victronink",44,true,"left") end
 end
 function I.font(s,px,w,b)
     local f = fonts[px] or fonts[21]

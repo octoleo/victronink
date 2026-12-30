@@ -1,7 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88">
-<rect width="88" height="88" fill="white"/>
-<g fill="none" stroke="black" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-<path d="M21 39 A23 23 0 0 1 67 39 M44 6v6 M20 14l5 5 M68 14l-5 5 M11 32l6 1 M77 32l-6 1"/>
-<path d="M10 53L44 25L78 53M18 47V75H70V47" fill="white"/>
-</g><path d="M48 36L32 56H43L39 70L57 49H45Z" fill="black"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="632" height="76" viewBox="0 0 632 76" fill="#000">
+  <title>Victronink</title>
+  <!-- The launcher uses this group alone. The reader supplies the tile frame. -->
+  <g id="cable" transform="translate(-63 -171)">
+    <path d="M72 215.5 H89 C103 215.5 104 181 126 181
+             C147 181 148 234 170.5 234 C187 234 189 207 203 207"
+          stroke="#000" stroke-width="14" stroke-linecap="round" fill="none"/>
+    <path d="M215 188 H223 Q227 188 227 192 V222 Q227 226 223 226 H215
+             C190 226 190 188 215 188 Z"/>
+    <path d="M222 198 H242 M222 214.5 H242" stroke="#000" stroke-width="6.5" stroke-linecap="round"/>
+  </g>
+  <!-- Outlined letters keep the weight, spacing and baseline independent of reader fonts. -->
+  <g id="lettering" transform="translate(-63 -171)">
+    <path d="M259 178 H271 Q273 178 274 181 L287 223 L300 181 Q301 178 303 178 H315
+             Q318 178 317 181 L296 241 Q295 244 293 244 H281 Q279 244 278 241 L257 181 Q256 178 259 178Z"/>
+    <g id="i">
+      <circle cx="327.5" cy="183.5" r="8.5"/>
+      <rect x="320" y="196" width="15" height="48" rx="2"/>
+    </g>
+    <path d="M383 204 Q385 206 382 208 L375 214 Q373 215 371 213
+             C363 203 355 211 355 220 C355 231 365 236 372 227 Q373 225 376 227
+             L383 233 Q385 235 383 237 C372 250 340 247 340 220 C340 195 368 188 383 204 Z"/>
+    <path d="M392 184 Q392 182 394 182 H405 Q407 182 407 184 V196 H417
+             Q419 196 419 198 V206 Q419 208 417 208 H407 V225 Q407 233 416 231
+             Q419 230 419 233 V241 Q419 245 409 245 Q392 245 392 227 V208 H387
+             Q385 208 385 206 V198 Q385 196 387 196 H392 Z"/>
+    <path d="M424 198 Q424 196 426 196 H436 Q438 196 438 198 V205 Q443 195 454 195
+             Q457 195 457 198 V208 Q457 211 454 210 Q439 208 439 224 V242 Q439 244 437 244
+             H426 Q424 244 424 242 Z"/>
+    <path fill-rule="evenodd" d="M458.5 220 C458.5 187 509 187 509 220 C509 253 458.5 253 458.5 220 Z
+             M473.5 220 C473.5 236 494 236 494 220 C494 204 473.5 204 473.5 220 Z"/>
+    <path id="n" d="M514 198 Q514 196 516 196 H526 Q528 196 528 198 V204
+             C537 189 561 193 561 214 V242 Q561 244 559 244 H548 Q546 244 546 242 V218
+             C546 205 529 205 529 218 V242 Q529 244 527 244 H516 Q514 244 514 242 Z"/>
+    <use xlink:href="#i" x="247.5"/>
+    <use xlink:href="#n" x="75"/>
+    <path d="M643 179 Q643 177 645 177 H656 Q658 177 658 179 V214 L673 198 Q675 196 677 196
+             H689 Q693 196 690 199 L674 216 L692 241 Q694 244 691 244 H677 Q675 244 674 242
+             L664 226 L658 232 V242 Q658 244 656 244 H645 Q643 244 643 242 Z"/>
+  </g>
 </svg>

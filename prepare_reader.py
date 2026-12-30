@@ -1,4 +1,4 @@
-"""Create a clean pilot project pinned to the public service origin, without secrets."""
+"""Build the optional hosted pilot. The default reader runs directly against VRM."""
 import argparse
 from pathlib import Path
 import json
@@ -13,23 +13,35 @@ def prepare(origin: str, out: Path) -> None:
     if (not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?", origin)
             or not url.hostname or len(origin) > 160 or url.port == 0):
         raise ValueError("Use the service HTTPS origin, without credentials, a path or a query.")
-    src = Path(__file__).resolve().parent / "reader"
-    if out.resolve().is_relative_to(src):
-        raise ValueError("Keep the output outside the original reader folder.")
+    _assemble(origin, out)
+
+
+def _assemble(origin: str, out: Path) -> None:
+    """Only the offline pairing tests use the unpinned (empty origin) overlay."""
+    root = Path(__file__).resolve().parent
+    pilot = root / "service" / "pilot"
+    reader = root / "reader"
+    if any(out.resolve().is_relative_to(folder) for folder in (reader, pilot)):
+        raise ValueError("Keep the output outside both reader source folders.")
     key = 'local P={origin=""}'
-    source = (src / "lib/prefs.lua").read_text()
+    source = (pilot / "lib/prefs.lua").read_text(encoding="utf-8")
     if source.count(key) != 1:
         raise ValueError("Expected an unconfigured development reader.")
     out.mkdir(parents=True, exist_ok=False)
-    for path in ["manifest.json","index.lua","lock.lua","assets/app_icon_s.png",
-                 "lang/en.tsv","lang/zh.tsv","lib/ink.lua","lib/screens.lua",
-                 "lib/link.lua","lib/board.lua"]:
-        dest = out / path
-        dest.parent.mkdir(exist_ok=True)
-        shutil.copyfile(src / path, dest)
+    # Only the renderer and artwork are shared. Never ship direct API or local
+    # credential handling modules in a service-paired build.
+    for src, paths in (
+        (pilot, ("manifest.json", "index.lua", "lock.lua", "lang/en.tsv",
+                 "lang/zh.tsv", "lib/screens.lua", "lib/link.lua")),
+        (reader, ("assets/app_icon_s.png", "assets/victronink_l.png",
+                  "assets/brand_header.png", "lib/ink.lua", "lib/board.lua")),
+    ):
+        for path in paths:
+            dest = out / path
+            dest.parent.mkdir(exist_ok=True)
+            shutil.copyfile(src / path, dest)
     (out / "lib/prefs.lua").write_text(
         source.replace(key, "local P={origin="+json.dumps(origin)+"}"), encoding="utf-8")
-    print("Project ready for the official Studio preview in", out.resolve())
 
 
 if __name__ == "__main__":
@@ -39,5 +51,6 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     try:
         prepare(opts.origin, opts.destination)
+        print("Project ready for the official Studio preview in", opts.destination.resolve())
     except (ValueError, OSError) as err:
         parser.error(str(err))

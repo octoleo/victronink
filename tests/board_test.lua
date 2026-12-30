@@ -22,6 +22,10 @@ local function advance(cp,px)
     return math.floor(px*em+.5)
 end
 local ctx = {
+    package={image=function(_,key)
+        assert(key=="brand_header")
+        return {key=key,width=304,height=36}
+    end},
     device={battery=function() return {percent=72} end,radios=function() return {wifi_connected=true} end},
     clock={now=function() return {valid=true,hour=14,minute=32} end},
     i18n={t=function(_,k) return k end,locale="en"},fonts={},input={pointer=true}
@@ -63,6 +67,16 @@ local function style(kind,o,...)
     record(kind,color,n,o.fill and 1 or 0,...)
 end
 function g:clear(c) record("clear",c or 0) end
+function g:image(image,x,y)
+    check(x,y); check(x+image.width-1,y+image.height-1)
+    if image.key=="qr" then
+        assert(y>=155 and y+image.height<=490)
+        return
+    end
+    assert(image.key=="brand_header" and not frame.header)
+    frame.header={x=x,y=y,right=x+image.width,bottom=y+image.height}
+    record("image",image.key,x,y,image.width,image.height)
+end
 function g:line(x,y,r,b,o)
     check(x,y); check(r,b); style("line",o,x,y,r,b)
 end
@@ -111,6 +125,8 @@ local exported=false
 local function draw(name,data,focus,locked,age)
     frame={name=name,count=0,labels={},bytes=0}
     board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus},locked)
+    assert(frame.header and frame.header.x==16 and frame.header.y==6)
+    assert(frame.header.right<=340 and frame.header.bottom<=45,"Header overlaps status or site name")
     frames=frames+1
     if selected==name then exported=true end
     for _,label in ipairs({"SOLAR","BATTERY","CONSUMPTION","GRID","TODAY","14:32","72%"}) do
@@ -169,6 +185,54 @@ for _,pair in ipairs({{"board",demo},{"importing",imported},{"unavailable",absen
         frames=frames+1
         if selected==name then exported=true end
     end
+end
+-- Check QR setup independently of the installed public registration.
+local deployment=require("lib.deployment")
+deployment.origin,deployment.client_id="https://victronink.example.test","reader-test"
+ctx.clock.millis=function() return 1000 end
+ctx.device.display=function() return {dark=false} end
+for _,case in ipairs({
+    {"connect","Show QR code",{remember=true}},
+    {"connect","Creating QR code...",{pair={}}},
+    {"connect","001 234",{pair={code="001234",qr={key="qr",width=304,height=304},started=0,ttl=600}}},
+    {"connect","New code",{err="QR code expired"}},
+    {"setup","Pairing setup pending",{}},
+    {"settings","Stay signed in",{remember=true}},
+    {"disconnect","Disconnect",{connected=true}},
+}) do
+    frame={name="signin-"..frames,count=0,labels={},bytes=0}
+    screens[case[1]](ctx,g,{link=case[3],focus=1,p={solar=0,grid=5,load=5,alias=""}})
+    assert(frame.labels[case[2]],"Missing pairing label "..case[2])
+    frames=frames+1
+    if selected==frame.name then exported=true end
+end
+package.loaded["lib.signin"]=dofile(base.."../legacy/lib/signin.lua")
+screens=dofile(base.."lib/screens.lua")
+-- Setup, account changes and the lock fallback use the same recording canvas.
+local sites={}
+for i=1,8 do sites[i]={id=100000000+i,name=string.rep("Long installation ",3)} end
+for _,case in ipairs({
+    {"connect","Enter VRM token",{}},
+    {"connect","Try again",{connected=true,err="VRM unavailable"}},
+    {"connect","Connecting...",{busy=true}},
+    {"connect","Unlock to connect",{},true},
+    {"disconnect","Disconnect",{connected=true}},
+    {"sites","Next",{sites=sites}},
+    {"sites","100000008",{sites=sites},false,8},
+    {"settings","Change installation",{connected=true}},
+    {"connect","Token supplied by Studio",{busy=true,configId="configured"}},
+    {"connect","Change the token in Studio.",{configId="configured",err="Token rejected by VRM"}},
+    {"connect","Connect VRM",{configId="configured",paused=true}},
+    {"settings","Studio",{configId="configured"}},
+    {"disconnect","Clears readings. The app keeps the token.",{connected=true,configId="configured"}}
+}) do
+    frame={name="setup-"..frames,count=0,labels={},bytes=0}
+    ctx.lock=case[4] and {net=false} or nil
+    local state={link=case[3],start=case[5] or 1,focus=1,p={solar=0,grid=5,load=5,alias=""}}
+    screens[case[1]](ctx,g,state)
+    assert(frame.labels[case[2]],"Missing setup label "..case[2])
+    frames=frames+1
+    if selected==frame.name then exported=true end
 end
 if selected then assert(exported,"Unknown frame")
 else print(("Dashboard passed %d frames, %d demo commands, %d demo text bytes"):format(frames,initial.count,initial.bytes)) end

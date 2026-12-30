@@ -3,8 +3,8 @@ local I,B,P,L=require("lib.ink"),require("lib.board"),require("lib.prefs"),requi
 local a={}
 function on_load(ctx)
     I.init(ctx)
-    a.p=P.load(ctx)
-    a.link=L.open(ctx,a.p.url)
+    a.link=L.open(ctx)
+    a.p=P.load(ctx,a.link)
     P.bind(ctx,a.p,a.link.snapshot)
     if a.link.connected and ctx.lock.net then
         a.link:refresh(ctx,function(c) P.bind(c,a.p,a.link.snapshot) end)

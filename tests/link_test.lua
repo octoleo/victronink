@@ -1,5 +1,5 @@
 -- Run from victronink with texlua tests/link_test.lua
-package.path = "reader/?.lua;" .. package.path
+package.path = "service/pilot/?.lua;" .. package.path
 local Link = require("lib.link")
 local base = "https://energy.test"
 local now, ms = 1750000000, 2147483000

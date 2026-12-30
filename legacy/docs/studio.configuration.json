@@ -1,0 +1,18 @@
+{
+  "configurationFields": [
+    {
+      "key": "VRM_TOKEN",
+      "label": "VRM access token",
+      "type": "secret",
+      "required": false,
+      "help": "Leave blank to use the reader's own token or enter one on the reader. Otherwise paste only the personal token from vrm.victronenergy.com/access-tokens. Studio saves preview values in this browser. Keep configured packages private."
+    }
+  ],
+  "configurationInjections": [
+    {
+      "key": "VRM_TOKEN",
+      "file": "lib/link.lua",
+      "marker": "__APP_CONFIG_VRM_TOKEN__"
+    }
+  ]
+}

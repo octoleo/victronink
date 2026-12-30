@@ -1,6 +1,6 @@
-# victronink offline walkthrough
+# Victronink offline walkthrough
 
-Build a single HTML file with 25 navigable views. The generator runs the Lua drawing code through `tests/board_test.lua` with sample readings from `tests/illustration.lua`. It converts each frame to SVG, including the extra text passes for bold readings. The dashboard keeps its HOME ENERGY heading. No script, font download, server, VRM account or Studio session is needed to view the file.
+Build a single HTML file with 25 navigable views. The generator runs the Lua drawing code through `tests/board_test.lua` with sample readings from `tests/illustration.lua`. It converts each frame to SVG, including the extra text passes for bold readings and the reader's packaged Victronink header. No script, font download, server, VRM account or Studio session is needed to view the file.
 
 ## Generate and check
 
