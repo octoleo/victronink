@@ -75,6 +75,48 @@ local states={"battery_state","system_state","inverter_charger_state"}
 local totals={solar_kwh="solar_production",consumed_kwh="consumption",
     from_grid_kwh="grid_import",to_grid_kwh="grid_export"}
 
+-- Victron returns formatted, per-phase readings alongside the numeric summary.
+-- Never add a charger's or inverter's own readings to the system measurements.
+local groups={
+    pv_dc_w={"Pdc"}, pv_ac_w={"P","P2","P3","Pi","Pi2","Pi3","Pj","Pj2","Pj3"},
+    ac_input_w={"i1","i2","i3"}, ac_output_w={"o1","o2","o3"}
+}
+local function watts(value)
+    if type(value)~="string" or #value>40 then return end
+    local amount,unit=value:match("^%s*([+-]?%d+%.?%d*)%s*(k?W)%s*$")
+    local v=tonumber(amount)
+    if v then
+        if unit=="kW" then v=v*1000.0 end
+        if number(v) then return v end
+    end
+end
+local function overview(ctx,data,metrics)
+    local rows=data.attributes
+    if type(rows)~="table" or rows==ctx.json.null or #rows>150
+        or (data.next_offset~=nil and data.next_offset~=ctx.json.null)
+        or (data.offset~=nil and data.offset~=0) or data.truncated==true
+        or (data.returned~=nil and data.returned~=#rows)
+        or (data.total_matching~=nil and data.total_matching~=#rows) then return end
+    local values={}
+    for _,row in ipairs(rows) do
+        if type(row)=="table" and row~=ctx.json.null and row.device=="System overview"
+            and type(row.code)=="string" then
+            local code=row.code
+            -- A duplicate or malformed phase makes that total ambiguous.
+            values[code]=values[code]==nil and watts(row.value) or false
+        end
+    end
+    for name,codes in pairs(groups) do
+        local sum
+        for _,code in ipairs(codes) do
+            local v=values[code]
+            if v==false then sum=nil; break end
+            if v then sum=(sum or 0.0)+v end
+        end
+        if number(sum) then metrics[name]={value=sum,quality="available"} end
+    end
+end
+
 function E.live(ctx,data,user,site)
     if data.id_site~=site.id or data.data_time==nil then return end
     local stampUtc=utc(data.data_time)
@@ -89,6 +131,7 @@ function E.live(ctx,data,user,site)
             end
         end
     end
+    overview(ctx,data,metrics)
     if not next(metrics) then return end
     for _,name in ipairs(states) do state[name]=label(data[name]) end
     return {

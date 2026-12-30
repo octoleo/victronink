@@ -45,6 +45,28 @@ assert(snapshot.metrics.ac_loads_w.value==1150 and snapshot.metrics.battery_powe
 assert(snapshot.states.system_state=="Inverting" and snapshot.states.battery_state=="discharging")
 assert(not snapshot.metrics.dc_system_w and not snapshot.metrics.pv_ac_w and not snapshot.states.has_alarm)
 assert(not snapshot.attributes and not snapshot.site.portal_id)
+-- The overview contains formatted phase readings. Never add per-device
+-- values again, or replace a missing channel with an inferred zero.
+local function attr(code,value,device)
+    return {device=device or "System overview",code=code,value=value}
+end
+local function measured(items,more)
+    return assert(E.live(ctx,copy(live,{attributes=items,next_offset=more}),"grant",site)).metrics
+end
+local channels=measured({attr("Pi","1600 W"),attr("Pi2","1.2 kW"),attr("P","400 W"),
+    attr("Pdc","1000 W"),attr("PVP","1000 W","Solar Charger"),attr("P","1600 W","PV Inverter"),
+    attr("i1","0 W"),attr("o1","1 kW"),attr("o2","150 W")},null)
+assert(channels.pv_ac_w.value==3200 and channels.pv_dc_w.value==1000)
+assert(channels.pv_power_w.value==4200 and channels.ac_input_w.value==0 and channels.ac_output_w.value==1150)
+local partial=measured({attr("Pi","500 W"),attr("Pi2","n/a"),attr("Pdc","0 W")})
+assert(not partial.pv_ac_w and partial.pv_dc_w.value==0)
+assert(not measured({attr("Pi","1 W"),attr("Pi","1 W")}).pv_ac_w)
+assert(not measured({attr("Pdc","1 kWh")}).pv_dc_w)
+assert(not measured({attr("Pi","300 W")},150).pv_ac_w)
+local short=copy(live,{attributes={attr("Pi","300 W")},returned=2})
+local incomplete=assert(E.live(ctx,short,"grant",site)).metrics
+assert(not incomplete.pv_ac_w and incomplete.pv_power_w.value==4200)
+assert(not measured({attr("Pdc","1200 W","Solar Charger")}).pv_dc_w)
 assert(E.age(snapshot,sec+60)==60 and E.age(snapshot,sec-1)==nil)
 assert(E.valid(snapshot,42) and not E.valid(snapshot,78) and not E.valid({},42))
 assert(not E.live(ctx,copy(live,{id_site=41}),"grant",site))
@@ -150,6 +172,7 @@ assert(#sites==2 and sites[1].id==42 and sites[1].name=="Test house" and not sit
 assert(sites[2].id==23)
 refresh()
 assert(sent.params.name=="get_live_status" and sent.params.arguments.id_site==42)
+assert(sent.params.arguments.filter=="System overview")
 success(live)
 local args=sent.params.arguments
 assert(sent.params.name=="get_energy_stats" and args.id_site==42 and args.period=="today")

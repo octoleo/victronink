@@ -117,10 +117,10 @@ class OAuthBase(ReaderHost):
         self.rpc("initialize")
         self.rpc("list_installations", {"installations": [HOME] if sites is None else sites})
 
-    def readings(self, site=HOME, daily=True, access=TOKEN["access_token"]):
+    def readings(self, site=HOME, daily=True, access=TOKEN["access_token"], **extra):
         self.rpc("get_live_status", {"id_site": site["id_site"], "pv_power_w": 8400,
                  "grid_power_w": -4800, "battery_soc_percent": 86, "ac_loads_w": 2400,
-                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}}, access=access)
+                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}, **extra}, access=access)
         if daily:
             self.rpc("get_energy_stats", {"id_site": site["id_site"], "kind": "energy", "interval": "days",
                      "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
@@ -188,13 +188,49 @@ class OAuthTests(OAuthBase):
         self.readings(daily=False)
         self.assertIsNone(self.g.prompt)
 
+    def test_solar_details_and_sleep_change_with_available_readings(self):
+        self.approval()
+        self.sites()
+        self.readings(attributes=[
+            {"device": "System overview", "code": code, "value": value}
+            for code, value in (("Pi", "3200 W"), ("Pdc", "5200 W"), ("i1", "0 W"), ("o1", "2400 W"))
+        ])
+        self.expects("5.20 kW", "3.20 kW", "0.00 kW", "2.40 kW")
+        self.tap(80, 196)
+        self.expects("Total PV power", "DC solar", "AC solar", "Today")
+        self.assertNotIn("Solar capacity", self.labels)
+        self.assertNotIn("--", self.labels)
+        self.key("back")
+        self.start(lock=True, net=False, epoch=self.epoch+90)
+        self.vm.execute("local now=ctx.clock.now; ctx.clock.now=function() "
+                        "local t=now(); t.offset_minutes=120; return t end")
+        self.draw()
+        self.expects("As of 14:34", "Saved data", "5.20 kW", "3.20 kW", "42.6 kWh")
+        for label in ("Details", "Settings", "Unlock to view details", "1 min refresh"):
+            self.assertNotIn(label, " ".join(self.labels))
+        self.assertIsNone(self.g.job)
+
+    def test_solar_missing_channels_and_configured_capacity(self):
+        self.paired()
+        self.tap(80, 196)
+        for label in ("DC solar", "AC solar", "Solar capacity", "--"):
+            self.assertNotIn(label, self.labels)
+        self.expects("8.40 kW", "42.6 kWh")
+        self.key("back")
+        self.tap(350, 753)
+        self.g.answer="12.5"
+        self.tap(150, 320)
+        self.key("back")
+        self.tap(80, 196)
+        self.expects("Solar capacity", "12.5 kW")
+
     def test_countdown_tracks_request_deadline_without_extra_requests(self):
         self.paired()
         self.vm.execute("paints=0; ctx.invalidate=function() paints=paints+1 end")
         self.assertIn("60", self.labels)
         self.assertNotIn("Latest report", " ".join(self.labels))
-        for tick, seconds in enumerate((50, 40, 30, 20, 10, 5), 1):
-            self.g.advance(5 if seconds == 5 else 10)
+        for tick, seconds in enumerate((45, 30, 15, 5), 1):
+            self.g.advance(10 if seconds == 5 else 15)
             self.assertEqual(self.g.paints, tick)
             self.assertIsNone(self.g.job)
             self.draw()
@@ -203,14 +239,30 @@ class OAuthTests(OAuthBase):
         self.assertIsNone(self.g.job)
         self.g.advance(1)
         self.req(VIC + "/mcp")
+        self.assertEqual(self.g.paints, 4)
         self.draw()
         self.assertNotIn("5", self.labels)
         self.g.advance(3)
+        self.assertEqual(self.g.paints, 5)
         self.readings(daily=False)
         self.assertIn("57", self.labels)
-        self.g.advance(7)
+        self.g.advance(12)
         self.draw()
-        self.assertIn("50", self.labels)
+        self.assertIn("45", self.labels)
+
+    def test_quick_refresh_skips_busy_frame_and_keeps_next_deadline(self):
+        self.paired()
+        self.vm.execute("paints=0; ctx.invalidate=function() paints=paints+1 end")
+        for cycle in (0, 1):
+            self.g.advance(60)
+            self.req(VIC + "/mcp")
+            self.assertEqual(self.g.paints, 5 * cycle + 4)
+            self.readings(daily=False)
+            self.assertEqual(self.g.paints, 5 * (cycle + 1))
+            self.assertIn("60", self.labels)
+        self.g.advance(4)
+        self.assertEqual(self.g.paints, 10)
+        self.assertIsNone(self.g.job)
 
     def test_countdown_stops_in_menus_and_on_leave(self):
         self.paired()

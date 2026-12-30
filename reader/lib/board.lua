@@ -72,11 +72,11 @@ local function countdown(g,seconds)
         text(g,x,y,23,tostring(seconds),15,true)
     end
 end
-local function header(ctx,g,d,a,T,remaining)
+local function header(ctx,g,d,a,T,remaining,asleep)
     ink.brand(g,16,24)
     local b,r,t=ctx.device:battery(),ctx.device:radios(),ctx.clock:now()
     icon(g,"wifi",365,23)
-    if not r.wifi_connected then line(g,351,9,378,36,2) end
+    if (asleep and a.cached) or (not asleep and not r.wifi_connected) then line(g,351,9,378,36,2) end
     rect(g,400,11,56,23,5,2); rect(g,456,16,4,13,1,1,true)
     text(g,428,23,50,b.percent>=0 and b.percent.."%" or "--",17,true)
     text(g,19,57,348,B.site(d,a.p),21,false,"left")
@@ -86,8 +86,15 @@ local function header(ctx,g,d,a,T,remaining)
     local sys=str(d.states.system_state)
     local bs=charger(d)
     local status = sys and (sys..(bs~="--" and " · "..T(bs) or "")) or T(bs=="--" and "Status unavailable" or bs)
-    text(g,47,98,remaining and 350 or 412,status,21,true,"left")
-    if remaining then countdown(g,remaining) end
+    text(g,47,98,asleep and 265 or remaining and 350 or 412,status,21,true,"left")
+    if asleep then
+        local label=T("Time unknown")
+        if d.source.timestamp and a.age then
+            local minutes=(d.source.timestamp//60+(t.offset_minutes or 0))%1440
+            label=fmt("%s %02d:%02d",T("As of"),minutes//60,minutes%60)
+        end
+        text(g,459,98,139,label,17,true,"right")
+    elseif remaining then countdown(g,remaining) end
 end
 function B.stamp(ctx,a)
     local d=a.d
@@ -99,6 +106,10 @@ function B.stamp(ctx,a)
     if state then return state.." · "..label end
     return T("Latest report").." · "..label.." · "..T("1 min refresh")
 end
+local function measurement(g,x,y,key,value,T)
+    text(g,x,y,95,T(key),17,false,"left")
+    text(g,x+194,y,97,power(value),17,true,"right")
+end
 local function solar(g,a,V,T)
     local v,dc,ac=V("pv_power_w"),V("pv_dc_w"),V("pv_ac_w")
     big(g,122,218,v,62)
@@ -107,10 +118,16 @@ local function solar(g,a,V,T)
         bar(g,22,263,v,cap*1000)
         text(g,23,292,68,"0",15,false,"left")
         text(g,222,292,145,(v>cap*1000 and "> " or "")..fmt("%g kW",cap),15,false,"right")
+    elseif a.link and a.link.qrLogin then
+        if dc then measurement(g,25,ac and 276 or 293,"DC solar",dc,T) end
+        if ac then measurement(g,25,dc and 314 or 293,"AC solar",ac,T) end
+        if not dc and not ac then text(g,122,286,204,T("Total PV power"),17) end
+        return
     else
         text(g,122,276,204,cap==0 and T("Capacity unset") or T("Unavailable"),17)
     end
-    local info=dc and ac and fmt("DC %.2f · AC %.2f kW",dc/1000,ac/1000) or T("Total PV power")
+    local info=dc and ac and fmt("DC %.2f · AC %.2f kW",dc/1000,ac/1000)
+        or dc and T("DC solar").."  "..power(dc) or ac and T("AC solar").."  "..power(ac) or T("Total PV power")
     text(g,122,321,206,info,17)
 end
 local function battery(g,d,V,T)
@@ -152,13 +169,11 @@ local function loads(g,a,V,T)
     else
         text(g,357,469,199,T("Unavailable"),17)
     end
-    for i,k in ipairs({"ac_input_w","ac_output_w"}) do
-        local y=508+22*(i-1)
-        text(g,267,y,93,T(i==1 and "AC input" or "AC output"),17,false,"left")
-        text(g,454,y,92,power(V(k)),17,false,"right")
-    end
+    local input,output=V("ac_input_w"),V("ac_output_w")
+    if input then measurement(g,260,output and 508 or 519,"AC input",input,T) end
+    if output then measurement(g,260,input and 530 or 519,"AC output",output,T) end
 end
-local function today(g,d,T,warning)
+local function today(g,d,T,warning,asleep)
     local t=d.today or {}
     line(g,13,564,467,564)
     text(g,18,583,150,T("TODAY"),23,true,"left")
@@ -168,13 +183,14 @@ local function today(g,d,T,warning)
         local tm=t.updated_at:match("T(%d%d:%d%d)")
         if tm then text(g,462,583,265,T("Totals").." · "..tm.." UTC",15,false,"right") end
     end
-    rect(g,11,598,458,119,10,2)
-    line(g,239,599,239,715,1); line(g,12,657,467,657,1)
+    local h=asleep and 95 or 59
+    rect(g,11,598,458,2*h+1,10,2)
+    line(g,239,599,239,597+2*h,1); line(g,12,598+h,467,598+h,1)
     local titles={"Solar","Consumed","From grid","To grid"}
     for i,k in ipairs({"solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}) do
-        local x,y=30+229*((i-1)%2),613+59*((i-1)//2)
-        text(g,x,y,195,T(titles[i]),17,false,"left")
-        text(g,x,y+26,203,unit(number(t[k]),"%.1f"," kWh"),26,true,"left")
+        local x,y=30+229*((i-1)%2),(asleep and 622 or 613)+h*((i-1)//2)
+        text(g,x,y,195,T(titles[i]),asleep and 21 or 17,false,"left")
+        text(g,x,y+(asleep and 39 or 26),202,unit(number(t[k]),"%.1f"," kWh"),asleep and 34 or 26,true,"left")
     end
 end
 function B.draw(ctx,g,a,locked)
@@ -182,14 +198,15 @@ function B.draw(ctx,g,a,locked)
     local function V(k) return B.val(d,k) end
     local function T(k) return ctx.i18n:t(k) end
     local focus=not locked and a.focus
+    local asleep=locked and a.link and a.link.qrLogin
     local remaining,warning
-    if not locked and a.link and a.link.qrLogin then
-        remaining=a.link.busy and 0 or a.link:due(ctx)
-        if a.err or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
-        elseif not a.age then warning=T("Time unknown") end
+    if a.link and a.link.qrLogin then
+        if not locked then remaining=a.link.busy and 0 or a.link:due(ctx) end
+        if a.err or a.cached or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
+        elseif not a.age and not locked then warning=T("Time unknown") end
     end
     g:clear()
-    header(ctx,g,d,a,T,remaining)
+    header(ctx,g,d,a,T,remaining,asleep)
     for i=1,4 do
         local b=B.boxes[i]
         local x,y=b[1],b[2]
@@ -199,7 +216,8 @@ function B.draw(ctx,g,a,locked)
         text(g,x+61,y+26,140,T(B.names[i]),i==4 and 19 or 23,true,"left")
         if not locked then icon(g,"next",x+208,y+26) end
     end
-    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T); today(g,d,T,warning)
+    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T); today(g,d,T,warning,asleep)
+    if asleep then return end
     if locked then
         text(g,240,750,445,T("Unlock to view details"),19,true)
     else

@@ -27,7 +27,14 @@ local function step(ctx)
     if a.link.pair then ctx.device:keep_awake(150000)
     elseif a.p.awake then awake(ctx) end
     if a.link.connected and a.link:due(ctx)<=0 and a.link:refresh(ctx,changed) then
-        if a.page=="board" and a.link.qrLogin then ctx:invalidate() end
+        -- Most responses are quick. Avoid flashing a busy frame just before
+        -- the result. The completion callback replaces this timer.
+        if a.page=="board" and a.link.qrLogin and a.link.busy then
+            a.timer=ctx:after(2500,function(c)
+                a.timer=nil
+                if a.page=="board" and a.link.busy then c:invalidate() end
+            end)
+        end
         return
     end
     changed(ctx)
@@ -41,8 +48,8 @@ schedule=function(ctx)
         -- Align the E Ink countdown with the actual request deadline. Menus
         -- and sleep screens don't need extra redraws. Keep a single timer.
         if a.page=="board" and a.link.qrLogin and delay>5 then
-            local interval=delay>60 and 60 or delay>10 and 10 or 5
-            seconds=(delay-1)%interval+1
+            if delay<=15 then seconds=delay-5
+            else seconds=(delay-1)%(delay>60 and 60 or 15)+1 end
         end
     end
     a.timer=ctx:after(math.max(1000,math.ceil(seconds*1000)),step)

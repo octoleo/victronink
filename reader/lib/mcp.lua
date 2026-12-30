@@ -195,7 +195,9 @@ end
 
 function M.refresh(ctx,link,key,site,previous,done)
     local call=connection(ctx,link,key)
-    call(ctx,"get_live_status",{id_site=site.id},function(c,data,err,status)
+    -- The filtered reply still includes the live summary. Request system
+    -- totals, not the much larger list of every individual device reading.
+    call(ctx,"get_live_status",{id_site=site.id,filter="System overview"},function(c,data,err,status)
         if not data then return done(c,nil,err,status) end
         local snapshot=E.live(c,data,link.user,site)
         if not snapshot then return done(c,nil,BAD) end

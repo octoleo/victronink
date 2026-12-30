@@ -34,9 +34,13 @@ Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker
 
 ## Dashboard
 
-The ring on the right of the system status row fills clockwise as the seconds count down to the next live reading. It updates every ten seconds and once more at five seconds. Three dots mean a request is in progress. A longer retry delay appears in minutes. The ring is hidden while locked. **Details** shows the latest report time.
+The ring on the right of the system status row fills clockwise as the seconds count down to the next live reading. To reduce E Ink redraws, it updates at 45, 30, 15 and 5 seconds remaining. Three dots appear if a request takes longer than 2.5 seconds. A longer retry delay appears in minutes. **Details** shows the latest report time.
 
-Current readings come from `get_live_status` about once a minute. Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. `list_installations` is used on login and site change. The app makes no equipment changes. Dashes mean a reading is missing. Phase details and the AC/DC solar split may be unavailable through MCP. Set the solar capacity in Settings to show a scale. Grid export is negative. The battery at top right belongs to the reader.
+Current readings come from `get_live_status` about once a minute. The same request includes **System overview** for DC and AC solar power and consumption on the AC input and output. Detail pages omit missing values and keep measured zeros. Set the installed solar capacity in **Settings** to show the rating and scale. Grid export is negative. The battery at top right belongs to the reader.
+
+Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. The app calls `list_installations` on login and site change. It makes no equipment changes.
+
+The sleep screen shows the clock at the last wake and the report time in the reader’s local time. It uses the space below the cards for larger daily totals. The X4 draws one frame per wake, so the countdown only runs while the dashboard is open.
 
 **Settings** also controls display name, scales, keep-awake mode and the sleep screen. The device may suspend Wi-Fi wake-ups while reading or on low battery. Saved readings keep their report time. The reader backs off on failures and respects server retry delays. The [header artwork](art/energy.svg) is shared with the launcher icons.
 

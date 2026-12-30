@@ -82,6 +82,7 @@ function g:line(x,y,r,b,o)
 end
 function g:rect(x,y,w,h,o)
     check(x,y); check(x+w-1,y+h-1); assert(w>0 and h>0)
+    if x==11 and y==598 then frame.totalsBottom=y+h-1 end
     style("rect",o,x,y,w,h,integer(o.radius or 0,0,255))
 end
 function g:circle(x,y,r,o)
@@ -154,7 +155,7 @@ local live={source={kind="victron_mcp"},site={name=string.rep("Long site ",12)},
 local missing=draw("missing",live)
 assert(missing.labels["--"] and not missing.labels["No alarms"] and not missing.labels["0.00 kW"])
 local countdown={qrLogin=true,due=function(self) return self.seconds end}
-for _,left in ipairs({60,50,30,10,5}) do
+for _,left in ipairs({60,45,30,15,5}) do
     countdown.seconds=left
     local f=draw("countdown"..left,live,5,false,60-left,countdown)
     assert(f.ring and f.labels[tostring(left)] and (f.sweep or 0)==(60-left)*6)
@@ -162,7 +163,9 @@ end
 countdown.busy=true
 local busy=draw("refreshing",live,nil,false,61,countdown)
 assert(busy.ring and not busy.labels["5"])
-assert(not draw("sleep",live,nil,true,61,countdown).ring)
+local sleep=draw("sleep",live,nil,true,61,countdown)
+assert(not sleep.ring and sleep.labels["Time unknown"])
+assert(not sleep.labels["Unlock to view details"] and sleep.totalsBottom==788)
 for name,value in pairs({battery_soc_percent=100,grid_power_w=415,pv_power_w=0,ac_loads_w=6400}) do
     live.metrics[name]={quality="available",value=value}
 end

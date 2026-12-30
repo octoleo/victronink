@@ -65,9 +65,19 @@ function S.details(ctx,g,a)
         {{"AC loads",W("ac_loads_w")},{"AC input",W("ac_input_w")},{"AC output",W("ac_output_w")},
             {"DC system",W("dc_system_w",true)},{"Consumed",fmt(t.consumed_kwh,"%.1f kWh")}}
     }
-    rows(g,T,defs[i],133,i==0 and 54 or 62)
-    if i==3 then text(g,240,593,440,T("Positive imports, negative exports"),17) end
-    text(g,240,624,448,T("Dashes indicate unavailable readings."),17)
+    local list=defs[i]
+    if a.link.qrLogin then
+        local available={}
+        for _,row in ipairs(list) do
+            if row[2]~="--" then available[#available+1]=row end
+        end
+        list=available
+        if #list==0 then text(g,240,340,445,T("Unavailable"),21) end
+    else
+        text(g,240,624,448,T("Dashes indicate unavailable readings."),17)
+    end
+    rows(g,T,list,133,i==0 and 54 or 62)
+    if i==3 and V("grid_power_w") then text(g,240,593,440,T("Positive imports, negative exports"),17) end
     text(g,240,662,448,B.stamp(ctx,a),17,true)
     I.button(g,12,717,222,56,T("Dashboard"),a.focus==1)
     I.button(g,246,717,222,56,T(i==4 and "Summary" or B.names[i+1]),a.focus==2)
