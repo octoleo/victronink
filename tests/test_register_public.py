@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-import register_public as client
+from tools import register_public as client
 
 
 ORIGIN = "https://victronink.example.workers.dev"
@@ -33,7 +33,7 @@ class PublicRegistrationTests(unittest.TestCase):
         module.start()
         self.addCleanup(module.stop)
         self.response = dict(WANTED, client_id="public-id", registration_access_token="mock-private")
-        mock = patch("register_public.build_opener")
+        mock = patch.object(client, "build_opener")
         self.addCleanup(mock.stop)
         self.send = mock.start().return_value.open
         self.send.side_effect = self.reply

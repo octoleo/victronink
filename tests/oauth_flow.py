@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import struct
 import tempfile
 import unittest
 from urllib.parse import parse_qs
@@ -138,6 +139,26 @@ class OAuthBase(ReaderHost):
 
 
 class OAuthTests(OAuthBase):
+    def test_brand_assets_and_header(self):
+        manifest = json.loads((self.directory / "manifest.json").read_text())
+        self.assertEqual(manifest["app_id"], "victronink")
+        self.assertEqual(manifest["display_name"], "Victronink")
+        self.assertEqual(set(manifest["display_names"].values()), {"Victronink"})
+        for key, size in [(manifest["app_icon_s"], (88, 88)), (manifest["app_icon_l"], (200, 150)),
+                          ("brand_header", (304, 36))]:
+            data = (self.directory / "assets" / (key + ".png")).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">IIBBBBB", data[16:29]), (*size, 1, 0, 0, 0, 0))
+        self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 30})
+        self.paired()
+        for options in ({}, {"lock": True, "net": False}, {"locale": "zh", "touch": False}):
+            self.start(**options)
+            self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 19})
+            self.assertNotIn("HOME ENERGY", self.labels)
+        self.vm.execute('ctx.package.image=function() return nil,"out_of_memory" end; require("lib.ink").init(ctx)')
+        self.draw()
+        self.expects("Victronink")
+
     def test_shipping_reader_matches_worker(self):
         # Use the actual shipped module instead of the fixture installed by setUp.
         module = "lib/deployment.lua"
@@ -189,6 +210,53 @@ class OAuthTests(OAuthBase):
         self.rpc("initialize")
         self.readings()
         self.assertIsNone(self.g.prompt)
+
+    def test_output_then_input_loads_on_dashboard_details_and_sleep(self):
+        self.approval()
+        self.sites()
+        self.readings(attributes=[
+            {"device": "System overview", "code": "i1", "value": "0 W"},
+            {"device": "System overview", "code": "o1", "value": "2.40 kW"},
+        ])
+
+        def check_rows():
+            start = self.labels.index("Essential")
+            self.assertEqual(self.labels[start:start + 4], ["Essential", "2.40 kW", "Non-Essential", "0.00 kW"])
+
+        check_rows()
+        self.tap(310, 420)
+        self.expects("AC loads", "Consumed")
+        check_rows()
+        self.start(lock=True, net=False, epoch=self.epoch + 40)
+        check_rows()
+
+    def test_nonessential_without_output_is_not_relabeled(self):
+        self.approval()
+        self.sites()
+        self.readings(attributes=[{"device": "System overview", "code": "i1", "value": "275 W"}])
+        for page in ("dashboard", "consumption"):
+            if page == "consumption":
+                self.tap(310, 420)
+            self.assertNotIn("Essential", self.labels)
+            self.assertEqual(self.labels[self.labels.index("Non-Essential") + 1], "275 W")
+
+    def test_installation_change_resets_display_before_first_reading(self):
+        self.paired()
+        self.tap(355, 742)
+        self.g.answer = "Old alias"
+        self.tap(100, 255)
+        self.g.answer = "17.5"
+        self.tap(100, 320)
+        self.expects("Old alias", "17.5 kW")
+        self.tap(165, 521)
+        self.rpc("list_installations", {"installations": [HOME, CABIN]})
+        self.tap(120, 215)
+        self.respond("", 0, ok=False, err="no_network")
+        self.respond("", 0, ok=False, err="no_network")
+        self.tap(330, 610)
+        self.expects("Cabin", "Automatic", "Unset")
+        self.assertNotIn("Old alias", self.labels)
+        self.assertNotIn("17.5 kW", self.labels)
 
     def test_solar_details_and_sleep_change_with_available_readings(self):
         self.approval()

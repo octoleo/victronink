@@ -5,7 +5,7 @@ import shutil
 import math
 import subprocess
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from lupa.lua55 import LuaRuntime
 from html import escape
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -15,7 +15,7 @@ test = Path(__file__).resolve().parents[1] / "tests" / "board_test.lua"
 
 def configure(font=None):
     """Use an explicit regular font, or resolve Inter via Fontconfig."""
-    global regular, advances
+    global regular, advances, recordings
     path = font or os.environ.get("VICTRONINK_FONT")
     if not path and shutil.which("fc-match"):
         family, _, filename = subprocess.check_output(
@@ -29,19 +29,20 @@ def configure(font=None):
     em = regular["head"].unitsPerEm
     advances = {cp: regular["hmtx"][name][0]/em for cp,name in regular.getBestCmap().items()}
 
+    recordings = {}
+
+    def record(name, *op):
+        recordings.setdefault(name, []).append(op)
+
+    lua = LuaRuntime()
+    lua.globals().arg = lua.table_from({0: str(test), 1: lua.table_from(advances)})
+    lua.globals().recordFrame = record
+    lua.execute(test.read_text(encoding="utf-8"))
+
 
 def advance(cp,px):
     return math.floor(advances.get(cp,.58)*px + .5)
 
-
-def record(name):
-    with TemporaryDirectory() as tmp:
-        metrics = Path(tmp)/"widths.tsv"
-        metrics.write_text("".join(f"{cp}\t{a}\n" for cp,a in advances.items()))
-        result = subprocess.run(["texlua",str(test),str(metrics),name], capture_output=True,text=True,encoding="utf-8")
-        if result.returncode:
-            raise RuntimeError(result.stdout+result.stderr)
-        return [line.split("\t") for line in result.stdout.splitlines()]
 
 def rgb(value):
     return "#" + f"{(15-int(value))*17:02x}" * 3
@@ -102,7 +103,9 @@ class Canvas:
         glyphs=face.getGlyphSet()
         scale=px/face["head"].unitsPerEm
         digit=max(advance(cp,px) for cp in range(48,58))
-        baseline=y+face["OS/2"].sCapHeight*scale/2
+        # Older TrueType fonts omit sCapHeight. Use the outline of an H.
+        height=getattr(face["OS/2"],"sCapHeight",None) or face["glyf"]["H"].yMax
+        baseline=y+height*scale/2
         # Native bold repeats a regular-weight glyph one pixel to the right.
         pos=x
         self.svg.append(f'<g fill="{rgb(color)}">')
@@ -141,7 +144,7 @@ class Canvas:
         self.boxes.append((string,l,t,r,b))
     def draw(self,frame):
         self.board="-" not in frame
-        ops=record(frame)
+        ops=recordings[frame]
         for op,*args in ops:
             if op=="clear":self.svg.append(f'<rect width="480" height="800" fill="{rgb(args[0])}"/>')
             elif op=="image":

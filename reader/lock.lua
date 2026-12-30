@@ -5,9 +5,8 @@ function on_load(ctx)
     I.init(ctx)
     a.link=L.open(ctx)
     a.p=P.load(ctx,a.link)
-    P.bind(ctx,a.p,a.link.snapshot)
     if a.link.connected and ctx.lock.net then
-        a.link:refresh(ctx,function(c) P.bind(c,a.p,a.link.snapshot) end)
+        a.link:refresh(ctx,function(c) P.bind(c,a.p,a.link) end)
     end
 end
 function on_draw(ctx,g)

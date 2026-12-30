@@ -4,7 +4,7 @@ Build a single HTML file with 25 navigable views. The generator runs the Lua dra
 
 ## Generate and check
 
-Install Python 3.12, TeX Live with `texlua`, and Inter Regular. Run these commands in the repository root using a Python virtual environment.
+Install Python 3.12 and Inter Regular. The walkthrough uses the same Lua runtime as the reader tests. Run these commands in the repository root using a Python virtual environment.
 
 ```bash
 python3 -m pip install -r review/requirements.txt
@@ -14,7 +14,7 @@ python3 review/check.py ../victronink-review.html
 
 The builder checks `--font`, then `VICTRONINK_FONT`, then Fontconfig for Inter. Pass a regular TTF with `--font` for repeatable font metrics across machines. The renderer approximates device typography. Keep generated files and fonts outside the source tree.
 
-Open the HTML file locally. Choose a power scenario, open any card, follow the detail screens or preview the sleep screen from Settings. The awake toggle switches between two recorded frames. No device settings or connections change.
+Open the HTML file locally. Choose a power scenario, open any card, follow the detail screens or preview the sleep screen from Settings. The awake toggle switches between two recorded frames. The installation, sign-out and refresh controls show the signed-in layout only. No device settings or connections change.
 
 ## Optional browser check
 

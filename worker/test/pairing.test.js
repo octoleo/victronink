@@ -111,6 +111,18 @@ test("a scanner preview cannot consume the QR, and the approval form is bound to
   assert.equal((await post(fetch, "/poll", proof)).status, 202);
 });
 
+test("reopening a QR in the same browser keeps the first form usable only once", async t => {
+  const fetch = worker(t);
+  const { phone_url, headers, confirm } = await pair(fetch);
+  const reopened = await fetch(phone_url, { headers: { Cookie: headers.Cookie } });
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.headers.get("set-cookie").split(";")[0], headers.Cookie);
+  const other = await fetch(phone_url);
+  assert.notEqual(other.headers.get("set-cookie").split(";")[0], headers.Cookie);
+  assert.equal((await confirm()).status, 303);
+  assert.equal((await confirm()).status, 410);
+});
+
 test("reject wrong state, issuer, browser, scope and ambiguous callbacks without burning the real QR", async t => {
   const fetch = worker(t);
   const a = await login(fetch), b = await login(fetch);

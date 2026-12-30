@@ -1,8 +1,6 @@
 local I,O=require("lib.ink"),require("lib.oauth")
 local text,line=I.text,I.line
-local S={option="Stay signed in"}
-function S.action(l) return l.remember and "On" or "Off" end
-function S.optionClick(a) a.link.remember=not a.link.remember; return true end
+local S={}
 function S.needsSetup() return not O.ready() end
 function S.setup(ctx,g,a)
     local function T(k) return ctx.i18n:t(k) end
@@ -13,10 +11,6 @@ function S.setup(ctx,g,a)
     text(g,240,334,448,T("The app owner sets this up once."),19)
     text(g,240,421,448,"github.com/octoleo/victronink",19,true)
     I.button(g,14,709,452,62,T("Back"),a.focus==1)
-end
-function S.start(ctx,a,discover)
-    if O.ready() then ctx.device:keep_awake(150000) end
-    discover(ctx)
 end
 local function pair(ctx,g,T,p)
     if p.qr then
@@ -68,7 +62,7 @@ function S.connect(ctx,g,a)
     text(g,240,716,450,T("Read-only Victron dashboard"),19,true)
     text(g,240,755,448,T(l.remember and "Stay signed in on this reader" or "Sign out when you leave"),17)
 end
-function S.disconnectNote(g,T,l)
+function S.disconnectNote(g,T)
     text(g,240,319,448,T("Removes your login and saved readings."),19)
     text(g,240,364,448,T("Also requests revocation from Victron."),19)
 end

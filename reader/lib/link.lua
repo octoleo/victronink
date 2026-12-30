@@ -1,16 +1,18 @@
 -- One connection per reader. Only the pairing phase goes through the Worker.
 local O,S,P=require("lib.oauth"),require("lib.session"),require("lib.prefs")
 local M,E=require("lib.mcp"),require("lib.energy")
-local L={qrLogin=true}
+local L={}
 L.__index=L
 local INTERVAL=60
 local STORAGE="Check reader storage"
-local function binding(l) return l.user.."/"..l.site end
+function L:binding()
+    if self.connected then return self.user.."/"..self.site end
+end
 local function persist(ctx,l,site)
     return S.save(ctx,S.auth,{user=l.user,site=site,grant=l.grant})
 end
 local function save(ctx,l)
-    if not S.save(ctx,S.cache,{binding=binding(l),snapshot=l.snapshot,last=l.last,
+    if not S.save(ctx,S.cache,{binding=l:binding(),snapshot=l.snapshot,last=l.last,
         retryAt=l.retryAt,err=l.err}) then l.err="Cannot save readings" end
 end
 function L.open(ctx)
@@ -24,8 +26,8 @@ function L.open(ctx)
     end
     l.user,l.grant,l.choice,l.site,l.connected=t.user,t.grant,t.site,t.site.id,true
     local cache=S.load(ctx,S.cache)
-    if cache and cache.binding==binding(l) then
-        if E.valid(cache.snapshot,l.site) and cache.snapshot.binding_revision==binding(l) then
+    if cache and cache.binding==l:binding() then
+        if E.valid(cache.snapshot,l.site) and cache.snapshot.binding_revision==cache.binding then
             l.snapshot=cache.snapshot
             l:age(ctx)
         end
@@ -122,7 +124,7 @@ local function authorized(ctx,l,request,done)
     if now+30>=l.grant.expires then renew(ctx) else send(ctx) end
 end
 
-function L:discover(ctx,_,done)
+function L:discover(ctx,done)
     if ctx.lock or self.busy or self.pair then return end
     if cooldown(ctx,self)>0 then self.err="VRM busy"; done(ctx); return end
     self.err,self.retryAt=nil,nil

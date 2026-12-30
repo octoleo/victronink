@@ -1,4 +1,4 @@
-"""Shared offline Lua host for the direct VRM reader and hosted pairing pilot."""
+"""Offline Lua host for QR login, the Victron MCP reader and Worker integration tests."""
 import base64
 import hashlib
 import secrets
