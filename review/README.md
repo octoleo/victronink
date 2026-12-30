@@ -26,3 +26,7 @@ python3 review/check_browser.py ../victronink-review.html --chromium "$(command 
 ```
 
 Omit `--chromium` to use Playwright's installed Chromium. The browser check exercises the walkthrough only. Check the actual reader and firmware separately.
+
+## README illustrations
+
+With the review requirements, Inter Regular and Inkscape 1.4 installed, run `python3 review/export_screens.py` from the repository root. It renders the Lua fixtures at 480 × 800 into `art/dashboard.png` and `docs/screens/`. The sign-in example stops before a QR code is requested. The script uses sample readings and needs no network connection.

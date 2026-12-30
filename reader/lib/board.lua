@@ -4,7 +4,6 @@ local fmt,abs,round=string.format,math.abs,function(v) return math.floor(v+.5) e
 local B={}
 B.names={"SOLAR","BATTERY","GRID","CONSUMPTION"}
 B.icons={"sun","cell","grid","house"}
-B.boxes={{10,130,225,213},{245,130,225,213},{10,350,225,202},{245,350,225,202},{11,730,224,58},{245,730,224,58}}
 local function str(s) if type(s)=="string" and s~="" then return s end end
 local function number(n) if type(n)=="number" and n==n and abs(n)<1e12 then return n end end
 function B.val(d,key)
@@ -26,40 +25,12 @@ end
 local function charger(d)
     local s=str(d.states.battery_state)
     if s then return s:sub(1,1):upper()..s:sub(2) end
-    return "--"
-end
-local function bar(g,x,y,v,limit)
-    if not v or not limit or limit<=0 then return end
-    local len=math.min(201,math.max(0,round(201*v/limit)))
-    rect(g,x,y,201,15,8,2)
-    if len>0 then rect(g,x,y,len,15,7,1,true) end
-end
-local function big(g,c,y,v,px)
-    if not v then text(g,c,y,200,"--",44,true); return end
-    local watts=abs(v)<1000 and v~=0
-    local u=watts and "W" or "kW"
-    local s=watts and fmt("%.0f",v) or fmt("%.2f",v/1000)
-    local _,uw=ink.font(u,26,44)
-    local _,vw=ink.font(s,px,195-uw,true)
-    local left=c-(vw+uw+7)//2
-    text(g,left,y,195-uw,s,px,true,"left")
-    text(g,left+vw+7,y+math.max(0,(px-26)//3),44,u,26,false,"left")
-end
-local function gauge(g,c,y,percent)
-    -- Xteink arcs run clockwise. End caps leave room for the signed power.
-    g:arc(c,y,79,169,371,{line_width=2})
-    g:arc(c,y,67,169,371,{line_width=2})
-    line(g,c-77,y+15,c-65,y+13,2); line(g,c+65,y+13,c+77,y+15,2)
-    if percent and percent>0 and percent<=100 then
-        g:arc(c,y,79,169,169+round(202*percent/100),{line_width=14})
-    end
-    text(g,c,y-13,122,unit(percent,"%.0f","%"),44,true)
 end
 local function readerTime(timestamp,clock)
     local minutes=(timestamp//60+(clock.offset_minutes or 0))%1440
     return fmt("%02d:%02d",minutes//60,minutes%60)
 end
-local function header(ctx,g,a,T,remaining,asleep,t)
+local function header(ctx,g,a,T,remaining,asleep,t,warning)
     -- Leave room for the physical bezel even on X4s reporting zero occlusion.
     ink.brand(g,16,37)
     local d=a.d
@@ -68,16 +39,19 @@ local function header(ctx,g,a,T,remaining,asleep,t)
         line(g,430,23,458,51,2)
     end
     text(g,19,70,348,B.site(d,a.p),21,false,"left")
-    text(g,460,70,83,t.valid and fmt("%02d:%02d",t.hour,t.minute) or "--:--",21,false,"right")
+    if t.valid then text(g,460,70,83,fmt("%02d:%02d",t.hour,t.minute),21,false,"right") end
     line(g,13,87,467,87); line(g,13,121,467,121)
     g:circle(30,104,7,{fill=true})
-    local sys=str(d.states.system_state)
+    local status=str(d.states.system_state)
     local bs=charger(d)
-    local status=sys
-    if not sys or sys:lower()==bs:lower() then
-        status=T(bs=="--" and "Status unavailable" or bs)
-    elseif bs~="--" then status=sys.." · "..T(bs) end
-    text(g,47,104,asleep and 265 or 308,status,21,true,"left")
+    if bs then
+        status=status and status:lower()~=bs:lower() and status.." · "..T(bs) or T(bs)
+    end
+    status=status or str(d.states.inverter_charger_state)
+    if not status and not asleep and d.source.timestamp and a.age then
+        status=T("As of").." "..readerTime(d.source.timestamp,t)
+    end
+    text(g,47,104,asleep and 265 or 308,warning or status or T("Dashboard"),warning and 17 or 21,true,"left")
     if asleep then
         local label=T("Time unknown")
         if d.source.timestamp and a.age then
@@ -103,134 +77,279 @@ function B.stamp(ctx,a)
     if state then return state.." · "..label end
     return T("Latest report").." · "..label.." · "..T("1 min refresh")
 end
-local function measurement(g,x,y,label,value,short)
-    -- The X4 system font bottoms out at 20 px. Use the space left by
-    -- the measured value before switching to a shorter label.
-    local s=power(value)
-    local _,width=ink.font(s,17,110,true)
-    if width>110 then s=fmt("%.1fkW",value/1000) end
-    local available=196-math.min(width,110)
-    local _,w=ink.font(label,17,available)
-    if w>available then label=short end
-    text(g,x,y,available,label,17,false,"left")
-    text(g,x+201,y,110,s,17,true,"right")
+local channels={
+    {"pv_power_w","pv_dc_w","pv_ac_w"},
+    {"battery_soc_percent","battery_power_w","battery_voltage_v","battery_current_a"},
+    {"grid_power_w","grid_voltage_v","grid_current_a","grid_frequency_hz"},
+    {"ac_loads_w","ac_output_w","ac_input_w"}
+}
+local daily={{"solar_kwh","Solar"},{"consumed_kwh","Consumed"},{"from_grid_kwh","From grid"},{"to_grid_kwh","To grid"}}
+
+-- The same geometry drives drawing, touch targets and keyboard focus.
+-- Only a missing measurement removes a slot. A measured zero is still data.
+function B.layout(d,locked)
+    local ids,boxes,totals={},{},{}
+    for id,keys in ipairs(channels) do
+        for _,key in ipairs(keys) do
+            if B.val(d,key)~=nil then ids[#ids+1]=id; break end
+        end
+    end
+    for _,item in ipairs(daily) do
+        if number((d.today or {})[item[1]])~=nil then totals[#totals+1]=item end
+    end
+    local bottom=locked and 788 or 716
+    local h=#totals>2 and (locked and 95 or 59) or (locked and 120 or 84)
+    local rows=(#totals+1)//2
+    local onlyTotals=#ids==0 and #totals>0 and not B.val(d,"generator_power_w") and not B.val(d,"dc_system_w")
+    if onlyTotals then h=(bottom-166)//rows end
+    local top=bottom-h*rows
+    local finish=#totals==0 and bottom or top-46
+    local n=#ids
+    local split=130+(finish-130-7+(n>=3 and 11 or 0))//2
+    for i,id in ipairs(ids) do
+        local pair=n==4 or (n==3 and i<3)
+        local first=i<=(n>=3 and 2 or 1)
+        local y=first and 130 or split+7
+        boxes[id]={pair and i%2==0 and 245 or 10,y,pair and 225 or 460,
+            (first and n>1 and split or finish)-y}
+    end
+    if not locked then boxes[5],boxes[6]={11,730,224,58},{245,730,224,58} end
+    return {ids=ids,boxes=boxes,totals=totals,top=top,height=h,finish=finish,onlyTotals=onlyTotals}
 end
-local function solar(g,a,V,T)
-    local v,dc,ac=V("pv_power_w"),V("pv_dc_w"),V("pv_ac_w")
-    big(g,122,218,v,62)
-    local cap=a.p.solar
-    if cap>0 and v then
-        bar(g,22,263,v,cap*1000)
-        text(g,23,292,68,"0",15,false,"left")
-        text(g,222,292,145,(v>cap*1000 and "> " or "")..fmt("%g kW",cap),15,false,"right")
-    else
-        if dc then measurement(g,22,ac and 276 or 293,T("DC solar"),dc,"DC") end
-        if ac then measurement(g,22,dc and 314 or 293,T("AC solar"),ac,"AC") end
-        if not dc and not ac then text(g,122,286,204,T("Total PV power"),17) end
+
+-- Distribute the spare height between the readings that are actually present.
+local function stack(y,h,...)
+    local heights={...}
+    local n,free=0,h
+    for _,v in ipairs(heights) do
+        if v>0 then free=free-v; n=n+1 end
+    end
+    local index=0
+    for i,v in ipairs(heights) do
+        if v>0 then
+            index=index+1
+            heights[i]=y+v//2+free*index//(n+1)
+            y=y+v
+        end
+    end
+    return table.unpack(heights)
+end
+
+local function big(g,c,y,w,v,px)
+    local watts=abs(v)<1000 and v~=0
+    local u=watts and "W" or "kW"
+    local s=watts and fmt("%.0f",v) or fmt("%.2f",v/1000)
+    local _,uw=ink.font(u,26,44)
+    local _,vw=ink.font(s,px,w-uw-7,true)
+    local left=c-(vw+uw+7)//2
+    text(g,left,y,w-uw-7,s,px,true,"left")
+    text(g,left+vw+7,y+(px-26)//3,44,u,26,false,"left")
+end
+
+local function meter(g,x,y,w,v,kw,T,grid)
+    local limit=kw*1000
+    local len=math.min(w,round(abs(v)*w/limit))
+    rect(g,x,y-17,w,15,7,2)
+    if grid then
+        local mid=x+w//2
+        len=len//2
+        line(g,mid,y-21,mid,y+2)
+        if len>0 then rect(g,mid+(v<0 and -len or 0),y-17,len,15,2,1,true) end
+    elseif len>0 and v>0 then rect(g,x,y-17,len,15,7,1,true) end
+    text(g,x+1,y+12,85,grid and T("Export") or "0",15,false,"left")
+    local label=grid and T("Import") or (v>limit and "> " or "")..fmt("%g kW",kw)
+    text(g,x+w-1,y+12,grid and 85 or 140,label,15,false,"right")
+end
+
+local function measurement(g,x,y,w,label,value,short,px)
+    local s=power(value)
+    local max=w//2+10
+    local _,width=ink.font(s,px,max,true)
+    if width>max then s=fmt("%.1fkW",value/1000) end
+    local available=w-5-math.min(width,max)
+    local _,lw=ink.font(label,px,available)
+    text(g,x,y,available,lw>available and short or label,px,false,"left")
+    text(g,x+w,y,max,s,px,true,"right")
+end
+
+-- Wide cards can put the main reading and the breakdown side by side.
+local function panel(g,b,divide)
+    local x,y,w,h=b[1]+12,b[2]+46,b[3]-24,b[4]-56
+    if divide and w>300 and h<350 then
+        line(g,240,y+10,240,y+h-10,1)
+        return x,y,201,h,257
+    end
+    return x,y,w,h
+end
+local function powerCard(g,b,id,a,V,T)
+    local keys=channels[id]
+    local v,u,l=V(keys[1]),V(keys[2]),V(keys[3])
+    local solar=id==1
+    local limit=solar and a.p.solar or a.p.load
+    local scale=v and limit>0
+    local x,y,w,h,other=panel(g,b,v and (u or l))
+    local px=w>300 and 26 or 17
+    local size=(scale and u and l and not other and h<160) and 50 or 62
+    local main,bar,first,second=stack(y,h,v and size+2 or 0,scale and 42 or 0,
+        not other and u and px+5 or 0,not other and l and px+5 or 0)
+    if v then big(g,x+w//2,main,w,v,size) end
+    if scale then meter(g,x,bar,w,v,limit,T) end
+    if other then
+        x=other
+        first,second=stack(y,h,u and 22 or 0,l and 22 or 0)
+    end
+    if u then measurement(g,x,first,w,T(solar and "DC solar" or "Essential"),u,solar and "DC" or T("Ess."),px) end
+    if l then measurement(g,x,second,w,T(solar and "AC solar" or "Non-Essential"),l,solar and "AC" or T("Non-E."),px) end
+end
+local function gauge(g,c,y,r,percent)
+    -- XTApp draws each stroke inward from the specified outer radius.
+    local width=round(.15*r)+2
+    local inner=r-width+2
+    g:arc(c,y,r,169,371,{line_width=2})
+    g:arc(c,y,inner,169,371,{line_width=2})
+    for side=-1,1,2 do
+        line(g,c+side*round(.982*(r-1)),y+round(.191*(r-1)),
+            c+side*round(.982*(inner-1)),y+round(.191*(inner-1)))
+    end
+    local sweep=round(202*percent/100)
+    if sweep>0 then g:arc(c,y,r,169,169+sweep,{line_width=width}) end
+    text(g,c,y-r//6,2*inner-12,unit(percent,"%.0f","%"),r>=110 and 62 or 44,true)
+end
+local function add(parts,v,pattern,suffix)
+    if v then parts[#parts+1]=unit(v,pattern,suffix) end
+end
+local function battery(g,b,d,V,T)
+    local soc,p=V("battery_soc_percent"),V("battery_power_w")
+    local state=charger(d)
+    local parts={}
+    add(parts,V("battery_voltage_v"),"%.1f"," V")
+    add(parts,V("battery_current_a"),"%+.1f"," A")
+    local x,y,w,h,other=panel(g,b,soc and (p or state or #parts>0))
+    local large=not soc or other or w>300
+    local px=w>300 and 44 or large and 34 or 23
+    local powerH=p and px+3 or 0
+    local stateH=state and (large and 24 or 19) or 0
+    local infoH=#parts>0 and 24 or 0
+    -- Leave the original 79 px gauge and text spacing on the four-card view.
+    -- The arc spans one radius above its centre and about a fifth below.
+    if soc and not other then y,h=y-4,h+8 end
+    local room=other and h or h-powerH-stateH-infoH
+    local r=math.min(w//2-8,(room-1)*5//6)
+    local gaugeH=soc and not other and (r*6+4)//5+1 or 0
+    local arc,watts,status,info=stack(y,h,gaugeH,powerH,stateH,infoH)
+    if soc then
+        local cy=other and y+h//2 or arc
+        gauge(g,x+w//2,cy+r*2//5,r,soc)
+    end
+    local c=(other or x)+w//2
+    if p then text(g,c,watts,w,power(p,true),px,true) end
+    if state then text(g,c,status,w,T(state),large and 21 or 17) end
+    if #parts>0 then text(g,c,info,w,table.concat(parts," · "),large and 21 or 17) end
+end
+local function grid(g,b,a,V,T)
+    local v=V("grid_power_w")
+    local parts={}
+    add(parts,V("grid_voltage_v"),"%.0f"," V")
+    add(parts,V("grid_current_a"),"%.1f"," A")
+    add(parts,V("grid_frequency_hz"),"%.1f"," Hz")
+    local x,y,w,h,other=panel(g,b,v)
+    if not v then
+        text(g,x+w//2,y+h//2,w,table.concat(parts," · "),23,true)
         return
     end
-    local info=dc and ac and fmt("DC %.2f · AC %.2f kW",dc/1000,ac/1000)
-        or dc and T("DC solar").."  "..power(dc) or ac and T("AC solar").."  "..power(ac) or T("Total PV power")
-    text(g,122,321,206,info,17)
-end
-local function battery(g,d,V,T)
-    gauge(g,357,251,V("battery_soc_percent"))
-    text(g,357,281,208,power(V("battery_power_w"),true),23,true)
-    text(g,357,303,204,T(charger(d)),17)
-    text(g,357,325,208,unit(V("battery_voltage_v"),"%.1f"," V").." · "..unit(V("battery_current_a"),"%+.1f"," A"),17)
-end
-local function grid(g,a,V,T)
-    local v=V("grid_power_w")
-    big(g,122,422,v and abs(v),50)
-    local dir=not v and "Unavailable" or v<0 and "EXPORTING" or v>0 and "IMPORTING" or "BALANCED"
-    if v and v~=0 then
-        local left=v<0 and 49 or 74
-        local right=123-left
+    local c=x+w//2
+    local size=(h>180 or other) and 62 or 50
+    local main,dir,bar,info=stack(y,h,size+2,24,other and 0 or 42,other and 0 or 21)
+    big(g,c,main,w,abs(v),size)
+    if v~=0 then
+        local left=c+(v<0 and -73 or -48)
+        local right=2*c-left-121
         local u=v<0 and 7 or -7
-        line(g,left,463,right,463,3); line(g,left,463,left+u,457,3); line(g,left,463,left+u,469,3)
+        line(g,left,dir,right,dir,3); line(g,left,dir,left+u,dir-6,3); line(g,left,dir,left+u,dir+6,3)
     end
-    text(g,v and v~=0 and 149 or 122,463,140,T(dir),19,true)
-    if not v then return end
-    rect(g,22,484,201,15,7,2)
-    line(g,122,480,122,503,2)
-    local w=math.min(100,round(abs(v)/(a.p.grid*1000)*100))
-    if w>0 then rect(g,122+(v<0 and -w or 0),484,w,15,2,1,true) end
-    text(g,23,513,84,T("Export"),15,false,"left")
-    text(g,222,513,84,T("Import"),15,false,"right")
-    local volts,amps,hz=V("grid_voltage_v"),V("grid_current_a"),V("grid_frequency_hz")
-    local info=(volts or amps or hz) and (unit(volts,"%.0f"," V").." · "..unit(amps,"%.1f"," A").." · "..unit(hz,"%.1f"," Hz"))
-        or fmt("±%g kW",a.p.grid)
-    text(g,122,534,209,info,17)
+    text(g,v~=0 and c+27 or c,dir,140,T(v<0 and "EXPORTING" or v>0 and "IMPORTING" or "BALANCED"),19,true)
+    if other then x=other; bar,info=stack(y,h,42,21) end
+    meter(g,x,bar,w,v,a.p.grid,T,true)
+    local s=#parts>0 and table.concat(parts," · ") or fmt("±%g kW",a.p.grid)
+    text(g,x+w//2,info,w,s,17)
 end
-local function loads(g,a,V,T)
-    local v,limit=V("ac_loads_w"),a.p.load
-    big(g,357,422,v,50)
-    if v then
-        bar(g,257,458,v,limit*1000)
-        text(g,258,485,58,"0",15,false,"left")
-        text(g,456,485,135,(v>limit*1000 and "> " or "")..fmt("%g kW",limit),15,false,"right")
-    else
-        text(g,357,469,199,T("Unavailable"),17)
-    end
-    local input,output=V("ac_input_w"),V("ac_output_w")
-    if output then measurement(g,257,input and 508 or 519,T("Essential"),output,T("Ess.")) end
-    if input then measurement(g,257,output and 530 or 519,T("Non-Essential"),input,T("Non-E.")) end
-end
-local function today(g,d,T,warning,asleep,clock)
-    local t=d.today or {}
-    line(g,13,564,467,564)
-    text(g,18,583,150,T("TODAY"),23,true,"left")
+
+local function today(g,d,T,warning,asleep,clock,layout)
+    local items,y,h=layout.totals,layout.top,layout.height
+    if #items==0 then return end
+    local t=d.today
+    line(g,13,y-34,467,y-34)
+    text(g,18,y-15,150,T("TODAY"),23,true,"left")
     if warning then
-        text(g,462,583,318,warning,15,true,"right")
+        text(g,462,y-15,318,warning,15,true,"right")
     elseif clock.valid and t.fetched then
-        text(g,462,583,265,T("Totals").." · "..readerTime(t.fetched,clock),15,false,"right")
-    elseif str(t.updated_at) then
-        local tm=t.updated_at:match("T(%d%d:%d%d)")
-        if tm then text(g,462,583,265,T("Totals").." · "..tm.." UTC",15,false,"right") end
+        text(g,462,y-15,265,T("Totals").." · "..readerTime(t.fetched,clock),15,false,"right")
     end
-    local h=asleep and 95 or 59
-    rect(g,11,598,458,2*h+1,10,2)
-    line(g,239,599,239,597+2*h,1); line(g,12,598+h,467,598+h,1)
-    local titles={"Solar","Consumed","From grid","To grid"}
-    for i,k in ipairs({"solar_kwh","consumed_kwh","from_grid_kwh","to_grid_kwh"}) do
-        local x,y=30+229*((i-1)%2),(asleep and 622 or 613)+h*((i-1)//2)
-        text(g,x,y,195,T(titles[i]),asleep and 21 or 17,false,"left")
-        text(g,x,y+(asleep and 39 or 26),202,unit(number(t[k]),"%.1f"," kWh"),asleep and 34 or 26,true,"left")
+    rect(g,11,y,458,h*((#items+1)//2)+1,10,2)
+    if #items>=2 then line(g,239,y+1,239,y+(#items==4 and 2 or 1)*h-1,1) end
+    if #items>2 then line(g,12,y+h,467,y+h,1) end
+    for i,item in ipairs(items) do
+        local top=y+h*((i-1)//2)
+        local value=unit(d.today[item[1]],"%.1f"," kWh")
+        if layout.onlyTotals and i==#items and i%2==1 then
+            text(g,240,top+h//2-35,410,T(item[2]),26)
+            text(g,240,top+h//2+22,410,value,44,true)
+        elseif i==#items and i%2==1 then
+            text(g,30,top+h//2,176,T(item[2]),asleep and 23 or 19,false,"left")
+            text(g,449,top+h//2,239,value,asleep and 34 or 29,true,"right")
+        else
+            local x=30+229*((i-1)%2)
+            local offset=math.min(28,h*5//24)
+            local center=top+h//2
+            text(g,x,center-offset-2,194,T(item[2]),layout.onlyTotals and 26 or asleep and 21 or 17,false,"left")
+            text(g,x,center+offset,202,value,(asleep or layout.onlyTotals) and 34 or 26,true,"left")
+        end
     end
 end
+
 function B.draw(ctx,g,a,locked)
     local d=a.d
     local clock=ctx.clock:now()
     local function V(k) return B.val(d,k) end
     local function T(k) return ctx.i18n:t(k) end
+    local layout=B.layout(d,locked)
     local focus=not locked and a.focus
     local remaining,warning
     if not locked then remaining=a.link:due(ctx) end
     if a.err or a.cached or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
     elseif not a.age and not locked then warning=T("Time unknown") end
     g:clear()
-    header(ctx,g,a,T,remaining,locked,clock)
-    for i=1,4 do
-        local b=B.boxes[i]
-        local x,y=b[1],b[2]
-        rect(g,x,y,b[3],b[4],10,focus==i and 4 or 2)
-        if focus==i then rect(g,x+5,y+5,b[3]-10,b[4]-10,6,1) end
+    header(ctx,g,a,T,remaining,locked,clock,#layout.totals==0 and warning)
+    for _,i in ipairs(layout.ids) do
+        local b=layout.boxes[i]
+        local x,y,w,h=table.unpack(b)
+        rect(g,x,y,w,h,10,focus==i and 4 or 2)
+        if focus==i then rect(g,x+5,y+5,w-10,h-10,6,1) end
         icon(g,B.icons[i],x+31,y+27)
         local label=T(B.names[i])
-        if i==4 then
-            local _,w=ink.font(label,19,146,true)
-            if w>146 then label=T("AC loads"):upper() end
+        if i==4 and w==225 then
+            local _,width=ink.font(label,19,146,true)
+            if width>146 then label=T("AC loads"):upper() end
             text(g,x+54,y+26,146,label,19,true,"left")
         else
-            text(g,x+61,y+26,140,label,23,true,"left")
+            text(g,x+61,y+26,w-85,label,23,true,"left")
         end
-        if not locked then icon(g,"next",x+208,y+26) end
+        if not locked then icon(g,"next",x+w-17,y+26) end
+        if i==2 then battery(g,b,d,V,T)
+        elseif i==3 then grid(g,b,a,V,T)
+        else powerCard(g,b,i,a,V,T) end
     end
-    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T)
-    today(g,d,T,warning,locked,clock)
+    if #layout.ids==0 and not layout.onlyTotals then
+        local gen,dc=V("generator_power_w"),V("dc_system_w")
+        local mid=(130+layout.finish)//2
+        if gen then measurement(g,30,mid-(dc and 45 or 0),420,T("Generator"),gen,T("Generator"),26) end
+        if dc then measurement(g,30,mid+(gen and 45 or 0),420,T("DC system"),dc,T("DC system"),26) end
+        if not gen and not dc then text(g,240,mid,430,T("Waiting for readings"),26,true) end
+    end
+    today(g,d,T,warning,locked,clock,layout)
     if locked then return end
     for i=5,6 do
-        local b=B.boxes[i]
+        local b=layout.boxes[i]
         ink.button(g,b[1],b[2],b[3],b[4],T(i==5 and "Details" or "Settings"),focus==i,i==6)
     end
 end

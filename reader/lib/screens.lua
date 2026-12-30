@@ -42,17 +42,25 @@ function S.settings(ctx,g,a)
     I.button(g,12,723,l.connected and 222 or 456,55,T("Back"),a.focus==9)
     if l.connected then I.button(g,246,723,222,55,T("Refresh VRM"),a.focus==10) end
 end
+function S.nextDetail(a,layout)
+    for _,id in ipairs((layout or B.layout(a.d,false)).ids) do
+        if id>a.detail then return id end
+    end
+    if a.detail~=0 then return 0 end
+end
 function S.details(ctx,g,a)
     local T,d=tr(ctx),a.d
     local function V(k) return B.val(d,k) end
     local function W(k,s) return B.power(V(k),s) end
-    local i=a.detail
+    local i,layout=a.detail,B.layout(d,false)
     title(g,i==0 and T("Details") or T(B.names[i]))
     text(g,24,105,430,B.site(d,a.p),23,true,"left")
     local t=d.today or {}
     local defs={
         [0]={{"Solar",W("pv_power_w")},{"Battery",fmt(V("battery_soc_percent"),"%.0f%%")},
-            {"Grid",W("grid_power_w",true)},{"AC loads",W("ac_loads_w")},{"System",scalar(d.states.system_state)},
+            layout.boxes[3] and {"Grid",W("grid_power_w",true)} or {"Generator",W("generator_power_w")},
+            layout.boxes[4] and {"AC loads",W("ac_loads_w")} or {"DC system",W("dc_system_w",true)},
+            {"System",scalar(d.states.system_state)},
             {"Inverter",scalar(d.states.inverter_charger_state)},{"Latest report",date(d.source.latest_value_at),132},
             {"Totals",date(t.updated_at),123}},
         {{"Total PV power",W("pv_power_w")},{"DC solar",W("pv_dc_w")},{"AC solar",W("pv_ac_w")},
@@ -75,8 +83,9 @@ function S.details(ctx,g,a)
     rows(g,T,list,133,i==0 and 54 or 62)
     if i==3 and V("grid_power_w") then text(g,240,593,440,T("Positive imports, negative exports"),17) end
     text(g,240,662,448,B.stamp(ctx,a),17,true)
-    I.button(g,12,717,222,56,T("Dashboard"),a.focus==1)
-    I.button(g,246,717,222,56,T(i==4 and "Summary" or B.names[i+1]),a.focus==2)
+    local nextId=S.nextDetail(a,layout)
+    I.button(g,12,717,nextId and 222 or 456,56,T("Dashboard"),a.focus==1)
+    if nextId then I.button(g,246,717,222,56,T(B.names[nextId] or "Summary"),a.focus==2) end
 end
 function S.sites(ctx,g,a)
     local T,l=tr(ctx),a.link

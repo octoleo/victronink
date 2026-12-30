@@ -10,12 +10,24 @@ local function read(ctx)
     a.err=a.link.err
 end
 local function home() return a.d and "board" or "connect" end
+-- Preserve the selected card by ID when a refresh changes the layout.
+local function syncCards()
+    if a.page=="board" and a.focus then
+        local layout=B.layout(a.d,false)
+        if not layout.boxes[a.focus] then a.focus=layout.ids[1] or 5 end
+    elseif a.page=="details" then
+        local layout=B.layout(a.d,false)
+        if a.detail~=0 and not layout.boxes[a.detail] then a.detail=0 end
+        if #layout.ids==0 and a.focus then a.focus=1 end
+    end
+end
 local changed,schedule
 local function page(ctx,name,focus)
     local wasBoard=a.page=="board"
     a.page=name
     a.focus=not ctx.input.pointer and (focus or 1) or nil
     a.note=nil
+    syncCards()
     if a.timer and wasBoard~=(name=="board") then schedule(ctx) end
     ctx:invalidate()
 end
@@ -60,7 +72,7 @@ changed=function(ctx)
     if a.page=="connect" and a.d then page(ctx,"board")
     elseif (a.page=="board" or a.page=="details") and not a.d then page(ctx,"connect")
     elseif lostAccess and a.page~="connect" then page(ctx,"connect")
-    else ctx:invalidate() end
+    else syncCards(); ctx:invalidate() end
     schedule(ctx)
 end
 function on_draw(ctx,g)
@@ -195,7 +207,9 @@ local function activate(ctx,n)
             ctx:invalidate()
         else connect(ctx) end
     elseif a.page=="details" then
-        if n==1 then back(ctx) else a.detail=(a.detail+1)%5; ctx:invalidate() end
+        local nextId=S.nextDetail(a)
+        if n==1 or not nextId then back(ctx)
+        else a.detail=nextId; ctx:invalidate() end
     elseif a.page=="sites" then
         local shown=visible()
         if n<=shown then choose(ctx,a.start+n-1)
@@ -219,7 +233,7 @@ local function tap(ctx,x,y)
     if a.link.pair or a.page=="setup" then
         if y>=709 and y<780 then return 1 end
     elseif a.page=="board" then
-        for i,b in ipairs(B.boxes) do
+        for i,b in pairs(B.layout(a.d,false).boxes) do
             if x>=b[1] and y>=b[2] and x<b[1]+b[3] and y<b[2]+b[4] then return i end
         end
     elseif a.page=="connect" then
@@ -236,6 +250,25 @@ local function tap(ctx,x,y)
         if #a.link.sites>7 and y>=690 and y<750 then return shown+(x<240 and 1 or 2) end
     end
 end
+local function moveCard(ctx,layout,id,key,delta)
+    -- Use the drawn rows for both full-width cards and the two-column grid.
+    local rows,order={},{}
+    local row,col,pos
+    for i=1,6 do
+        local b=layout.boxes[i]
+        if b then
+            if #rows==0 or rows[#rows].y~=b[2] then rows[#rows+1]={y=b[2]} end
+            local current=rows[#rows]
+            current[#current+1]=i
+            order[#order+1]=i
+            if i==id then row,col,pos=#rows,#current,#order end
+        end
+    end
+    if not ctx.input.keys.ok then return order[(pos-1+delta)%#order+1] end
+    if key=="left" or key=="right" then return rows[row][3-col] or id end
+    local destination=rows[(row-1+delta)%#rows+1]
+    return destination[col] or destination[1]
+end
 function on_input(ctx,ev)
     if ev.type=="pointer" and ev.gesture=="tap" and ev.phase=="up" then
         local n=tap(ctx,ev.x,ev.y)
@@ -249,16 +282,19 @@ function on_input(ctx,ev)
         return true
     end
     if ev.phase~="down" then return false end
-    local n=a.focus or 1
+    local board=a.page=="board" and B.layout(a.d,false)
+    local n=a.focus or (board and (board.ids[1] or 5)) or 1
     if k=="ok" then activate(ctx,n); return true end
-    local plus=k=="down" or k=="right"
-    local count=a.page=="board" and 6 or a.page=="settings" and (a.link.connected and 10 or 9) or 2
-    if a.link.pair or a.page=="setup" then count=1 end
-    if a.page=="sites" then count=visible()+(#a.link.sites>7 and 2 or 0) end
-    if a.page=="board" and (k=="left" or k=="right") then n=n%2==0 and n-1 or n+1
+    local delta=(k=="down" or k=="right") and 1 or -1
+    if board then
+        n=moveCard(ctx,board,n,k,delta)
     else
-        local stepSize=a.page=="board" and ctx.input.keys.ok and 2 or 1
-        n=(n-1+(plus and stepSize or -stepSize))%count+1
+        local count=2
+        if a.link.pair or a.page=="setup" then count=1
+        elseif a.page=="settings" then count=a.link.connected and 10 or 9
+        elseif a.page=="details" and not S.nextDetail(a) then count=1
+        elseif a.page=="sites" then count=visible()+(#a.link.sites>7 and 2 or 0) end
+        n=(n-1+delta)%count+1
     end
     a.focus=n
     ctx:invalidate()
