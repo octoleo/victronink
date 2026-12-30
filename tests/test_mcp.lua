@@ -45,6 +45,28 @@ assert(snapshot.metrics.ac_loads_w.value==1150 and snapshot.metrics.battery_powe
 assert(snapshot.states.system_state=="Inverting" and snapshot.states.battery_state=="discharging")
 assert(not snapshot.metrics.dc_system_w and not snapshot.metrics.pv_ac_w and not snapshot.states.has_alarm)
 assert(not snapshot.attributes and not snapshot.site.portal_id)
+-- The overview contains formatted phase readings. Never add per-device
+-- values again, or replace a missing channel with an inferred zero.
+local function attr(code,value,device)
+    return {device=device or "System overview",code=code,value=value}
+end
+local function measured(items,more)
+    return assert(E.live(ctx,copy(live,{attributes=items,next_offset=more}),"grant",site)).metrics
+end
+local channels=measured({attr("Pi","1600 W"),attr("Pi2","1.2 kW"),attr("P","400 W"),
+    attr("Pdc","1000 W"),attr("PVP","1000 W","Solar Charger"),attr("P","1600 W","PV Inverter"),
+    attr("i1","0 W"),attr("o1","1 kW"),attr("o2","150 W")},null)
+assert(channels.pv_ac_w.value==3200 and channels.pv_dc_w.value==1000)
+assert(channels.pv_power_w.value==4200 and channels.ac_input_w.value==0 and channels.ac_output_w.value==1150)
+local partial=measured({attr("Pi","500 W"),attr("Pi2","n/a"),attr("Pdc","0 W")})
+assert(not partial.pv_ac_w and partial.pv_dc_w.value==0)
+assert(not measured({attr("Pi","1 W"),attr("Pi","1 W")}).pv_ac_w)
+assert(not measured({attr("Pdc","1 kWh")}).pv_dc_w)
+assert(not measured({attr("Pi","300 W")},150).pv_ac_w)
+local short=copy(live,{attributes={attr("Pi","300 W")},returned=2})
+local incomplete=assert(E.live(ctx,short,"grant",site)).metrics
+assert(not incomplete.pv_ac_w and incomplete.pv_power_w.value==4200)
+assert(not measured({attr("Pdc","1200 W","Solar Charger")}).pv_dc_w)
 assert(E.age(snapshot,sec+60)==60 and E.age(snapshot,sec-1)==nil)
 assert(E.valid(snapshot,42) and not E.valid(snapshot,78) and not E.valid({},42))
 assert(not E.live(ctx,copy(live,{id_site=41}),"grant",site))
@@ -150,6 +172,7 @@ assert(#sites==2 and sites[1].id==42 and sites[1].name=="Test house" and not sit
 assert(sites[2].id==23)
 refresh()
 assert(sent.params.name=="get_live_status" and sent.params.arguments.id_site==42)
+assert(sent.params.arguments.filter=="System overview")
 success(live)
 local args=sent.params.arguments
 assert(sent.params.name=="get_energy_stats" and args.id_site==42 and args.period=="today")
@@ -157,11 +180,13 @@ assert(args.kind=="energy" and args.interval=="days")
 success(daily)
 local cached=assert(reply.data)
 assert(cached.today.solar_kwh==15.5)
-sec=sec+899
+sec=sec+60
 refresh(cached)
 success(live)
-assert(not job and reply.data.today.solar_kwh==15.5)
-sec=sec+1
+assert(sent.params.name=="get_energy_stats")
+success(copy(daily,{summary_kwh={solar_production=16}}))
+assert(not job and reply.data.today.solar_kwh==16 and reply.data.today.fetched==sec)
+sec=sec+60
 refresh(cached)
 success(live)
 respond(429,"private error",{["retry-after"]="120"})
@@ -178,6 +203,88 @@ initialize("session-two")
 success(live)
 respond(401,"unauthorized")
 assert(not reply.data and reply.status==401)
+
+-- A partial response can update only the matching section, with its own
+-- timestamp. Keep valid totals until the installation's midnight.
+refresh(cached)
+respond(200,"bad live reply")
+assert(sent.params.name=="get_energy_stats")
+success(copy(daily,{summary_kwh={solar_production=17}}))
+assert(reply.err and reply.data.source.timestamp==1709210096)
+assert(reply.data.today.solar_kwh==17 and reply.data.today.fetched==sec)
+refresh(reply.data)
+success(copy(live,{pv_power_w=5500}))
+respond(200,"bad daily reply")
+assert(reply.err and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
+local saved=sec
+sec=reply.data.today.expires_epoch-1
+refresh(reply.data)
+success(live)
+sec=sec+1
+success(daily)
+assert(reply.err and not next(reply.data.today))
+sec=saved
+
+-- Both requests run on the same cadence. Timeouts and offline responses
+-- count from the start of the poll, even after consecutive failures.
+local Link=require("lib.link")
+reset()
+setmetatable(link,Link)
+link.connected,link.site,link.choice,link.remember=true,site.id,site,false
+link.grant={access="simulated",expires=sec+3600}
+local function poll(manual) return link:refresh(ctx,function() end,manual) end
+assert(poll())
+initialize("first")
+success(live); success(daily)
+assert(link:due(ctx)==60 and not poll())
+sec=sec+60
+assert(poll() and sent.params.name=="get_live_status")
+sec=sec+6
+assert(link:due(ctx)==54 and not poll(true))
+local function offline() respond(0,"",{},{ok=false,err="no_network"}) end
+offline()
+assert(sent.params.name=="get_energy_stats")
+sec=sec+5
+offline()
+assert(link.err=="Reader offline" and link.snapshot.today.solar_kwh==15.5 and link:due(ctx)==49)
+for _=1,3 do
+    sec=sec+link:due(ctx)
+    assert(poll() and job.req.body:find('"method":"initialize"',1,true))
+    offline()
+    assert(link:due(ctx)==60 and not poll())
+end
+sec=sec+60
+assert(poll())
+initialize("recovered")
+success(live); success(daily)
+assert(not link.err and link:due(ctx)==60 and poll(true))
+initialize("manual")
+respond(429,"",{["retry-after"]="180"})
+assert(link:due(ctx)==180 and not job and not poll(true))
+sec=sec+180
+local clock=ctx.clock.now
+ctx.clock.now=function() return {valid=false} end
+ms=2147483000
+assert(poll() and not job and link.err=="Set the reader clock" and link:due(ctx)==60)
+ms=(ms+31000)&0x7fffffff
+assert(link:due(ctx)==29 and not poll())
+ctx.clock.now=clock
+-- A faster Wi-Fi join on the next scheduled wake leaves a 58-second gap
+-- between callbacks, even though the host wakes exactly once a minute.
+ctx.lock={net=true,reason="timer"}
+sec=sec-sec%60+64
+link.startedMs,link.mcp=nil,nil
+assert(poll())
+initialize("wake-one")
+success(live); success(daily)
+sec=sec+58
+link.startedMs,link.mcp=nil,nil
+assert(poll())
+initialize("wake-two")
+respond(503,"",{["retry-after"]="120"})
+assert(link:due(ctx)==120 and not poll())
+ctx.lock=nil
+sec=saved
 
 for _,bad in ipairs({{next_offset=0},{next_offset=1.5},{installations={{id_site=-1}}},
         {offset=123},{installations=null},{installations={id_site=42}},

@@ -3,13 +3,14 @@ local O,S,P=require("lib.oauth"),require("lib.session"),require("lib.prefs")
 local M,E=require("lib.mcp"),require("lib.energy")
 local L={qrLogin=true}
 L.__index=L
+local INTERVAL=60
 local STORAGE="Check reader storage"
 local function binding(l) return l.user.."/"..l.site end
 local function persist(ctx,l,site)
     return S.save(ctx,S.auth,{user=l.user,site=site,grant=l.grant})
 end
 local function save(ctx,l)
-    if not S.save(ctx,S.cache,{binding=binding(l),snapshot=l.snapshot,last=l.last,delay=l.delay,
+    if not S.save(ctx,S.cache,{binding=binding(l),snapshot=l.snapshot,last=l.last,
         retryAt=l.retryAt,err=l.err}) then l.err="Cannot save readings" end
 end
 function L.open(ctx)
@@ -29,10 +30,10 @@ function L.open(ctx)
             l:age(ctx)
         end
         l.retryAt=E.id(cache.retryAt)
-        if E.id(cache.last) and E.id(cache.delay) and cache.delay<=900 then
-            l.last,l.delay=cache.last,cache.delay
-            if type(cache.err)=="string" then l.err=cache.err end
-        end
+        -- Ignore exponential delays saved by older builds. Only Victron's
+        -- explicit retry deadline may delay a poll beyond the next minute.
+        l.last=E.id(cache.last)
+        if type(cache.err)=="string" then l.err=cache.err end
     end
     return l
 end
@@ -43,9 +44,15 @@ local function cooldown(ctx,l)
 end
 function L:due(ctx)
     local now=O.epoch(ctx)
-    local delay=cooldown(ctx,self)
-    if self.last and now and now>=self.last then delay=math.max(delay,self.delay-(now-self.last)) end
-    return delay
+    local elapsed
+    if self.last and now and now>=self.last then
+        elapsed=now-self.last
+    elseif self.startedMs then
+        -- The reader can lose wall time while offline. Keep counting in
+        -- this session without persisting ticks across a reboot or wake.
+        elapsed=((ctx.clock:millis()-self.startedMs)&0x7fffffff)//1000
+    end
+    return math.max(cooldown(ctx,self),elapsed and INTERVAL-elapsed or 0)
 end
 function L:cancel(ctx)
     local p=self.pending
@@ -58,7 +65,7 @@ local function forget(ctx,l,reason)
     if not S.remove(ctx,S.auth) then l.err=STORAGE; return false end
     l:cancel()
     l.user,l.grant,l.site,l.choice,l.snapshot,l.connected=nil,nil,nil,nil,nil,false
-    l.last,l.delay,l.retryAt,l.err,l.dirty=nil,nil,nil,reason,nil
+    l.last,l.startedMs,l.retryAt,l.err,l.dirty=nil,nil,nil,reason,nil
     local cleared=S.remove(ctx,S.cache)
     if not P.clear(ctx) or not cleared then l.err=STORAGE end
     return true
@@ -153,7 +160,7 @@ function L:select(ctx,index)
         if not S.remove(ctx,S.cache) or (self.remember and not persist(ctx,self,site)) then
             self.err=STORAGE; return false
         end
-        self.last,self.delay,self.snapshot=nil,nil,nil
+        self.last,self.startedMs,self.snapshot=nil,nil,nil
     end
     self.choice,self.site,self.connected,self.sites,self.err=site,site.id,true,nil,nil
     return true
@@ -161,8 +168,18 @@ end
 function L:refresh(ctx,done,manual)
     if self.busy or self.sites or not self.connected or (ctx.lock and not ctx.lock.net) then return false end
     if cooldown(ctx,self)>0 or (not manual and self:due(ctx)>0) then return false end
-    self.retryAt=nil
-    local started=O.epoch(ctx)
+    -- Anchor the next poll to the start of this attempt, including a slow
+    -- response or an offline failure. The countdown runs during both calls.
+    self.last,self.startedMs=O.epoch(ctx),ctx.clock:millis()
+    if self.last then
+        self.retryAt=nil
+        -- The host wakes on minute boundaries, then joins Wi-Fi. Variable
+        -- join time must not make the next scheduled wake look too early.
+        if ctx.lock and ctx.lock.reason=="timer" then
+            self.last=self.last-self.last%INTERVAL
+        end
+    end
+    if manual then self.mcp=nil end
     self:age(ctx)
     authorized(ctx,self,function(c,key,cb)
         M.refresh(c,self,key,self.choice,self.snapshot,cb)
@@ -171,8 +188,6 @@ function L:refresh(ctx,done,manual)
             forget(c,self,err)
         else
             if d then self.snapshot=d end
-            self.last=err and O.epoch(c) or started
-            self.delay=err and self.err and math.min(900,2*(self.delay or 60)) or 60
             self.err=err
             if self.remember then save(c,self) end
         end

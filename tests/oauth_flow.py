@@ -109,23 +109,25 @@ class OAuthBase(ReaderHost):
             self.respond("", 202)
             return
         self.assertEqual(body["params"]["name"], method)
+        if method in ("get_live_status", "get_energy_stats") and data:
+            self.assertEqual(body["params"]["arguments"]["id_site"], data["id_site"])
         self.assertEqual(req.headers["mcp-session-id"], "synthetic-session")
         self.respond({"jsonrpc": "2.0", "id": body["id"], "result": {"structuredContent": data}}, **opts)
 
     def sites(self, sites=None, token=TOKEN):
         self.respond(token)
-        self.rpc("initialize")
-        self.rpc("list_installations", {"installations": [HOME] if sites is None else sites})
+        self.rpc("initialize", access=token["access_token"])
+        self.rpc("list_installations", {"installations": [HOME] if sites is None else sites},
+                 access=token["access_token"])
 
-    def readings(self, site=HOME, daily=True, access=TOKEN["access_token"]):
+    def readings(self, site=HOME, access=TOKEN["access_token"], **extra):
         self.rpc("get_live_status", {"id_site": site["id_site"], "pv_power_w": 8400,
                  "grid_power_w": -4800, "battery_soc_percent": 86, "ac_loads_w": 2400,
-                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}}, access=access)
-        if daily:
-            self.rpc("get_energy_stats", {"id_site": site["id_site"], "kind": "energy", "interval": "days",
-                     "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
-                     "end": {"time_utc": "2024-02-29T12:34:56Z"},
-                     "summary_kwh": {"solar_production": 42.6, "consumption": 17.8}}, access=access)
+                 "data_time": {"time_utc": "2024-02-29T12:34:56Z"}, **extra}, access=access)
+        self.rpc("get_energy_stats", {"id_site": site["id_site"], "kind": "energy", "interval": "days",
+                 "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
+                 "end": {"time_utc": "2024-02-29T12:34:56Z"},
+                 "summary_kwh": {"solar_production": 42.6, "consumption": 17.8}}, access=access)
         self.assertIsNone(self.g.job)
         self.expects(site["name"], "8.40", "86%", "42.6 kWh")
 
@@ -179,38 +181,150 @@ class OAuthTests(OAuthBase):
         self.expects("8.40", "86%")
         self.start(lock=True, epoch=self.epoch+68)
         self.rpc("initialize")
-        self.readings(daily=False)
+        self.readings()
         self.start(epoch=self.epoch+68)
         self.assertIsNone(self.g.job)
         self.expects("Home", "42.6 kWh")
         self.g.advance(60)
         self.rpc("initialize")
-        self.readings(daily=False)
+        self.readings()
         self.assertIsNone(self.g.prompt)
+
+    def test_solar_details_and_sleep_change_with_available_readings(self):
+        self.approval()
+        self.sites()
+        self.readings(attributes=[
+            {"device": "System overview", "code": code, "value": value}
+            for code, value in (("Pi", "3200 W"), ("Pdc", "5200 W"), ("i1", "0 W"), ("o1", "2400 W"))
+        ])
+        self.expects("5.20 kW", "3.20 kW", "0.00 kW", "2.40 kW")
+        self.tap(80, 196)
+        self.expects("Total PV power", "DC solar", "AC solar", "Today")
+        self.assertNotIn("Solar capacity", self.labels)
+        self.assertNotIn("--", self.labels)
+        self.key("back")
+        self.start(lock=True, net=False, epoch=self.epoch+90)
+        self.vm.execute("local now=ctx.clock.now; ctx.clock.now=function() "
+                        "local t=now(); t.offset_minutes=120; return t end")
+        self.draw()
+        self.expects("As of 14:34", "Saved data", "5.20 kW", "3.20 kW", "42.6 kWh")
+        for label in ("Details", "Settings", "Unlock to view details", "1 min refresh"):
+            self.assertNotIn(label, " ".join(self.labels))
+        self.assertIsNone(self.g.job)
+
+    def test_solar_missing_channels_and_configured_capacity(self):
+        self.paired()
+        self.tap(80, 196)
+        for label in ("DC solar", "AC solar", "Solar capacity", "--"):
+            self.assertNotIn(label, self.labels)
+        self.expects("8.40 kW", "42.6 kWh")
+        self.key("back")
+        self.tap(350, 753)
+        self.g.answer="12.5"
+        self.tap(150, 320)
+        self.key("back")
+        self.tap(80, 196)
+        self.expects("Solar capacity", "12.5 kW")
 
     def test_countdown_tracks_request_deadline_without_extra_requests(self):
         self.paired()
-        self.vm.execute("paints=0; ctx.invalidate=function() paints=paints+1 end")
-        self.assertIn("60", self.labels)
+        self.assertIn("01:00", self.labels)
         self.assertNotIn("Latest report", " ".join(self.labels))
-        for tick, seconds in enumerate((50, 40, 30, 20, 10, 5), 1):
-            self.g.advance(5 if seconds == 5 else 10)
-            self.assertEqual(self.g.paints, tick)
+        self.assertNotIn("72%", self.labels)
+        self.assertEqual(self.g.images.brand_header.y, 19)
+        for seconds in (*range(55, 0, -5), 4, 3, 2, 1):
+            self.g.advance(5 if seconds >= 5 else 1)
             self.assertIsNone(self.g.job)
             self.draw()
-            self.assertIn(str(seconds), self.labels)
-        self.g.advance(4)
-        self.assertIsNone(self.g.job)
+            self.assertIn(f"00:{seconds:02d}", self.labels)
         self.g.advance(1)
         self.req(VIC + "/mcp")
         self.draw()
-        self.assertNotIn("5", self.labels)
-        self.g.advance(3)
-        self.readings(daily=False)
-        self.assertIn("57", self.labels)
-        self.g.advance(7)
+        self.expects("01:00")
+        self.g.advance(5)
         self.draw()
-        self.assertIn("50", self.labels)
+        self.expects("00:55")
+        self.readings()
+        self.assertIn("00:55", self.labels)
+        self.g.advance(54)
+        self.assertIsNone(self.g.job)
+        self.g.advance(1)
+        self.readings()
+
+    def test_offline_countdown_retries_and_recovers_without_login(self):
+        self.paired()
+        self.g.advance(60)
+        for method in ("get_live_status", "get_energy_stats"):
+            req = self.req(VIC + "/mcp")
+            self.assertEqual(json.loads(req.body)["params"]["name"], method)
+            self.respond("", 0, ok=False, err="no_network")
+        for _ in range(2):
+            self.expects("Reader offline", "01:00", "42.6 kWh")
+            self.g.advance(55)
+            self.assertIsNone(self.g.job)
+            self.draw()
+            self.expects("00:05")
+            self.g.advance(5)
+            self.assertEqual(json.loads(self.req(VIC + "/mcp").body)["method"], "initialize")
+            self.respond("", 0, ok=False, err="no_network")
+        self.g.advance(60)
+        self.rpc("initialize")
+        self.readings()
+        self.assertIn("01:00", self.labels)
+        self.assertNotIn("Reader offline", " ".join(self.labels))
+
+    def test_refresh_vrm_button_reconnects_without_changing_site_or_login(self):
+        self.paired()
+        saved = self.files[LOGIN]
+        self.g.advance(15)
+        self.tap(347, 760)
+        self.expects("Sign out", "Refresh VRM", "Home")
+        self.tap(360, 752)
+        job = self.g.job.req.body
+        self.tap(360, 752)
+        self.assertEqual(self.g.job.req.body, job)
+        self.rpc("initialize")
+        self.readings_from_settings()
+        self.assertEqual(self.files[LOGIN], saved)
+        self.key("back")
+        self.expects("Home", "01:00", "47.1 kWh", "8.75")
+        self.g.advance(59)
+        self.assertIsNone(self.g.job)
+        self.g.advance(1)
+        self.readings()
+
+    def readings_from_settings(self):
+        self.rpc("get_live_status", {"id_site": HOME["id_site"], "pv_power_w": 8750,
+                 "data_time": {"time_utc": "2024-02-29T12:35:00Z"}})
+        self.rpc("get_energy_stats", {"id_site": HOME["id_site"], "kind": "energy",
+                 "interval": "days", "timezone": "UTC", "start": {"time_utc": "2024-02-29T00:00:00Z"},
+                 "end": {"time_utc": "2024-02-29T12:35:00Z"}, "summary_kwh": {"solar_production": 47.1}})
+        self.expects("VRM refreshed")
+
+    def test_classic_refresh_and_sign_out_then_another_account(self):
+        self.start(touch=False)
+        self.paired()
+        for key in ("right", "down", "down", "ok", "up", "ok"):
+            self.key(key)
+        self.rpc("initialize")
+        self.readings_from_settings()
+        self.key("up")
+        self.key("up")
+        self.key("ok")
+        self.expects("Sign out on this reader?")
+        self.key("ok")  # Cancel is selected by default
+        self.assertIn(LOGIN, self.files)
+        self.key("ok")
+        self.key("right")
+        self.key("ok")
+        self.req(VIC + "/revoke")
+        self.assertFalse(self.files)
+        self.respond("", 200)
+        self.expects("Show QR code")
+        self.approval()
+        self.sites([CABIN], token=dict(TOKEN, access_token="second-login"))
+        self.readings(CABIN, access="second-login")
+        self.assertNotIn("Home", self.labels)
 
     def test_countdown_stops_in_menus_and_on_leave(self):
         self.paired()
@@ -220,11 +334,11 @@ class OAuthTests(OAuthBase):
         self.g.advance(23)
         self.assertEqual(self.g.paints, 0)
         self.key("back")
-        self.assertIn("37", self.labels)
+        self.assertIn("00:37", self.labels)
         self.g.advance(7)
-        self.assertEqual(self.g.paints, 2)
+        self.assertEqual(self.g.paints, 3)
         self.draw()
-        self.assertIn("30", self.labels)
+        self.assertIn("00:30", self.labels)
         self.tap(330, 780)
         self.expects("Solar capacity")
         self.key("back")
@@ -240,8 +354,8 @@ class OAuthTests(OAuthBase):
         self.g.epoch += 70
         self.g.on_resume(self.g.ctx)
         self.req(VIC + "/mcp")
-        self.readings(daily=False)
-        self.assertIn("60", self.labels)
+        self.readings()
+        self.assertIn("01:00", self.labels)
         self.g.advance(60)
         self.req(VIC + "/mcp")
 
@@ -302,9 +416,21 @@ class OAuthTests(OAuthBase):
         self.start(touch=False)
         self.approval()
         self.sites([HOME, CABIN])
+        self.expects("Choose installation", "Home", "Cabin")
+        self.assertIsNone(self.g.job)
         self.assertFalse(self.files)
         self.key("down")
         self.key("ok")
+        self.readings(CABIN)
+        self.g.advance(60)
+        self.readings(CABIN)
+        self.start(lock=True, net=False, epoch=self.epoch+90)
+        self.expects("Cabin", "Saved data")
+        self.start(lock=True, epoch=self.epoch+128)
+        self.rpc("initialize")
+        self.readings(CABIN)
+        self.start(touch=False, epoch=self.epoch+188)
+        self.rpc("initialize")
         self.readings(CABIN)
         self.tap(355, 742)
         self.tap(165, 521)
@@ -316,8 +442,52 @@ class OAuthTests(OAuthBase):
         self.tap(165, 521)
         self.rpc("initialize")
         self.rpc("list_installations", {"installations": [HOME, CABIN]})
+        self.key("up")  # Starts on the selected Cabin
         self.key("ok")
+        self.assertNotIn("Cabin", self.labels)
+        self.assertNotIn("42.6 kWh", self.labels)
         self.readings()
+        self.start(touch=False, epoch=self.epoch+248)
+        self.rpc("initialize")
+        self.readings()
+        self.assertNotIn("Cabin", self.labels)
+
+    def test_touch_selection_on_second_page_and_reordered_installations(self):
+        sites = [dict(id_site=i, name=f"Site {i}") for i in range(1, 8)] + [CABIN]
+        self.approval()
+        self.sites(sites)
+        self.tap(330, 725)
+        self.expects("Cabin", "2 / 2")
+        self.tap(130, 155)
+        self.readings(CABIN)
+        self.start(epoch=self.epoch+9)
+        self.expects("Cabin")
+        self.tap(355, 742)
+        self.tap(165, 521)
+        self.rpc("initialize")
+        self.rpc("list_installations", {"installations": list(reversed(sites))})
+        self.expects("Cabin", "1 / 2")
+        self.key("back")
+        self.key("back")
+        self.g.advance(59)
+        self.rpc("initialize")
+        self.readings(CABIN)
+
+    def test_manual_refresh_while_offline_keeps_saved_site_and_minute_timer(self):
+        self.paired()
+        self.start(net=False, epoch=self.epoch+20)
+        self.tap(350, 750)
+        self.tap(350, 750)
+        self.expects("Network unavailable", "Home")
+        self.key("back")
+        self.expects("01:00", "Home", "42.6 kWh")
+        self.g.advance(55)
+        self.draw()
+        self.expects("00:05")
+        self.g.advance(5)
+        self.draw()
+        self.expects("01:00", "Home", "Network unavailable")
+        self.assertIn(LOGIN, self.files)
 
     def test_automatic_renewal_and_rotated_refresh(self):
         self.paired(expires_in=80)
@@ -327,7 +497,7 @@ class OAuthTests(OAuthBase):
                                 "resource":[VIC + "/mcp"], "refresh_token":["synthetic-renew"]})
         self.respond(dict(TOKEN, access_token="rotated", refresh_token="next", expires_in=90))
         self.rpc("initialize", access="rotated")
-        self.readings(daily=False, access="rotated")
+        self.readings(access="rotated")
         self.start(lock=True, epoch=self.epoch+128)
         self.assertEqual(parse_qs(self.req(VIC + "/token").body)["refresh_token"], ["next"])
         self.respond({"error":"invalid_grant"},400)
@@ -385,7 +555,7 @@ class OAuthTests(OAuthBase):
         self.g.advance(60)
         self.assertNotEqual(old, self.files[LOGIN])
         self.rpc("initialize")
-        self.readings(daily=False)
+        self.readings()
 
     def test_explicit_permission_loss_hides_readings(self):
         self.paired()
@@ -398,13 +568,13 @@ class OAuthTests(OAuthBase):
         self.paired()
         self.g.advance(60)
         self.respond({},429,{"retry-after":"300"})
-        self.expects("VRM busy", "5m")
+        self.expects("VRM busy", "05:00")
         self.start(epoch=self.epoch+367)
         self.expects("VRM busy","Home")
         self.assertIsNone(self.g.job)
         self.g.advance(1)
         self.rpc("initialize")
-        self.readings(daily=False)
+        self.readings()
 
     def test_chinese_and_english_labels(self):
         def keys(locale):

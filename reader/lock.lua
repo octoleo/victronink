@@ -13,7 +13,7 @@ end
 function on_draw(ctx,g)
     a.d=a.link.snapshot
     a.age=a.link:age(ctx)
-    a.cached=not ctx.lock.net or a.link.busy
+    a.cached=not ctx.lock.net or a.link.busy or a.link.err~=nil
     a.err=a.link.err
     if a.d then B.draw(ctx,g,a,true)
     else g:clear(); require("lib.screens").connect(ctx,g,a) end

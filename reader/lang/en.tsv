@@ -12,6 +12,7 @@ Refresh every 1 min	Refresh every 1 min
 Just now	Just now
 min ago	min ago
 Time unknown	Time unknown
+As of	As of
 Delayed data	Delayed data
 Saved data	Saved data
 Latest report	Latest report
@@ -140,3 +141,9 @@ Check access in VRM	Check access in VRM
 Renewing login	Renewing login
 Removes your login and saved readings.	Removes your login and saved readings.
 Also requests revocation from Victron.	Also requests revocation from Victron.
+Sign out	Sign out
+Sign out on this reader?	Sign out on this reader?
+Refresh VRM	Refresh VRM
+VRM refreshed	VRM refreshed
+Input	Input
+Output	Output

@@ -87,9 +87,15 @@ local function check(c,link,res,id)
 end
 
 local function connection(ctx,link,key)
+    -- Retry the handshake once on the next cycle after a transport failure.
+    -- Live and Today share one session throughout the current cycle.
+    if link.mcp and link.mcp.stale then link.mcp=nil end
     local started=ctx.clock:millis()
     local function post(c,session,id,body,timeout,name,cb)
-        if not c.net or (c.lock and not c.lock.net) then return cb(c,nil,"Network unavailable") end
+        if not c.net or (c.lock and not c.lock.net) then
+            session.stale=true
+            return cb(c,nil,"Network unavailable")
+        end
         if not now(c) then return cb(c,nil,"Set the reader clock") end
         if link.busy then return cb(c,nil,"Network busy") end
         if type(key)~="string" or #key>32768 or not key:match("^[!-~]+$") then
@@ -113,12 +119,14 @@ local function connection(ctx,link,key)
             function(active,res)
                 if pending~=link.pending then return end
                 link.pending,link.busy=nil,false
+                session.stale=not res.ok
                 local data,err,code=check(active,link,res,id)
                 cb(active,data,err,res.status,res.headers,code)
             end)
         pending.job=job
         if not job then
             link.pending,link.busy=nil,false
+            session.stale=true
             cb(c,nil,why=="busy" and "Network busy" or "Network unavailable")
         end
     end
@@ -195,26 +203,30 @@ end
 
 function M.refresh(ctx,link,key,site,previous,done)
     local call=connection(ctx,link,key)
-    call(ctx,"get_live_status",{id_site=site.id},function(c,data,err,status)
-        if not data then return done(c,nil,err,status) end
-        local snapshot=E.live(c,data,link.user,site)
-        if not snapshot then return done(c,nil,BAD) end
-        local t=now(c)
-        if previous and previous.binding_revision==snapshot.binding_revision then
-            E.age(previous,t)
-            snapshot.today=previous.today
-            if snapshot.today.fetched and t-snapshot.today.fetched<900 then return done(c,snapshot) end
+    -- The filtered reply still includes the live summary. Request system
+    -- totals, not the much larger list of every individual device reading.
+    call(ctx,"get_live_status",{id_site=site.id,filter="System overview"},function(c,data,err,status)
+        if not link.mcp or status==401 or status==403 or status==429 or link.retryAt then
+            return done(c,nil,err,status)
+        end
+        local snapshot=data and E.live(c,data,link.user,site)
+        if not snapshot then err=err or BAD end
+        -- Poll both sources independently each minute. A failed tool can
+        -- reuse only its own installation's last reading and original time.
+        if previous and previous.binding_revision==link.user.."/"..site.id then
+            if snapshot then snapshot.today=previous.today else snapshot=previous end
         end
         local args={id_site=site.id,kind="energy",period="today",interval="days"}
         call(c,"get_energy_stats",args,function(active,stats,problem,rc)
             if rc==401 then return done(active,nil,problem,rc) end
-            -- A failed optional summary must not hide valid live readings.
+            if not snapshot then return done(active,nil,err,status) end
             local fetched=now(active)
             E.age(snapshot,fetched)
-            if stats then snapshot.today=E.today(active,stats,site.id,fetched) or snapshot.today end
+            local today=stats and E.today(active,stats,site.id,fetched)
+            if today then snapshot.today=today else problem=problem or BAD end
             if rc==403 then snapshot.today={} end
             if rc==429 or rc==503 then return done(active,snapshot,problem,rc) end
-            done(active,snapshot)
+            done(active,snapshot,err or problem)
         end)
     end)
 end

@@ -108,7 +108,7 @@ class DirectReader(ReaderHost):
         self.paired()
         for options in ({}, {"lock": True, "net": False}, {"locale": "zh", "touch": False}):
             self.start(**options)
-            self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 6})
+            self.assertEqual(dict(self.g.images.brand_header), {"x": 16, "y": 19})
             self.assertNotIn("HOME ENERGY", self.labels)
         self.vm.execute('ctx.package.image=function() return nil,"out_of_memory" end; require("lib.ink").init(ctx)')
         self.draw()
