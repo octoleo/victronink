@@ -12,13 +12,13 @@ The reader tests exercise the actual Lua entry points with synthetic credentials
 | Transport | JSON and finite SSE, fresh sessions on manual refresh, one-minute retries for live and daily data, partial failures, offline recovery, local midnight and server retry deadlines |
 | Accounts | Select by VRM ID, page through and reorder installations, restart, sleep, a failed first refresh after a switch, cancel a switch, confirm sign-out and sign into another account |
 | Measurements | System overview filter, phase sums in W and kW, duplicate readings, incomplete pages, individual device exclusion, measured zero and optional solar capacity |
-| Display | Header clearance, wider device fonts, numeric countdown during pending and failed requests, Essential and Non-Essential row order, missing measurements, sleep layout, local report time and saved data warnings |
+| Display | Header clearance, wider device fonts, numeric countdown during pending and failed requests, Essential and Non-Essential row order, all 512 combinations of card and daily total visibility across the dashboard and sleep screen, battery gauge bounds, touch and button navigation, local report time and saved data warnings |
 | Deployment | Wrangler dry run and a test that the shipped reader sends the configured Worker client ID. Victron accepted the public client for `https://victronink.octoleo.org/oauth/callback`. |
 
 Before release, test phone approval on iPhone and Android, verify grant renewal and compare live measurements with VRM on both readers. Check the Cloudflare hostname from a physical reader, including HTTPS, headers, time budget and battery use. Test a revoked grant and a dropped Wi-Fi connection. The host supports one request at a time and retains at most 128 KiB of each response.
 
 ## Reproducing the checks
 
-Run the [reader and full test suites](README.md#studio-and-tests) from the repository root. The [offline walkthrough](review/README.md) uses the same drawing code with illustrative readings. Its layout checks use approximate font metrics. Confirm the final text spacing in Studio and on the reader.
+Run the [reader and full test suites](README.md#build-and-test) from the repository root. The [offline walkthrough](review/README.md) uses the same drawing code with illustrative readings. Its layout checks use approximate font metrics. Confirm the final text spacing in Studio and on the reader.
 
 For the Consumption card, compare **Essential** with the system overview’s output-side consumption and **Non-Essential** with its input-side consumption. Verify that a measured zero stays visible and a missing side is omitted. Check both the card and its detail page.
