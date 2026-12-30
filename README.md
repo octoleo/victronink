@@ -26,7 +26,7 @@ The reader exchanges the code directly at Victron, requests read-only `vrm:read`
 
 ## Set up one deployment
 
-Use the [step-by-step Worker guide](worker/README.md). The GitHub branch for this build is `qr-login`. Select `worker` as the project root. Keep the public address stable. One operator registers the exact HTTPS address ending in `/oauth/callback` for all readers of this build. End users need no Cloudflare account.
+Use the [step-by-step Worker guide](worker/README.md). Cloudflare uses the repository’s default branch, `main`. Set **Advanced settings → Path** to `worker`. Keep the public address stable. One operator registers the exact HTTPS address ending in `/oauth/callback` for all readers of this build. End users need no Cloudflare account.
 
 Once the operator has verified the registration, run these commands on the same computer from the repository root. Use the Worker origin without a path. The first command prompts for it.
 

@@ -5,18 +5,22 @@ One deployment handles sign-in for every reader using that deployment's public O
 ## Set up Cloudflare once
 
 1. In [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), choose **Create application → GitHub**. Allow access to **octoleo/victronink** and select that repository. If the Worker already exists, use its **Settings → Builds → Connect** instead.
-2. Use the settings below. Choose **Save and Deploy**. The configuration creates the SQLite-backed Durable Object and rate limit bindings. The [Workers Free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) supports these objects within its quotas.
+2. Use the settings below. Choose **Deploy**. The configuration creates the SQLite-backed Durable Object and rate limit bindings. The [Workers Free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) supports these objects within its quotas.
 3. Open the deployed Worker's **Settings → Domains & Routes**. Copy its public HTTPS address. Use the stable address for the production branch. Keep it available to both the phone and the reader.
 4. Append `/health` to the address in a browser. The expected first response is `{"ready":false}`. This confirms the Worker is reachable before registration. Only the public address is needed to start registration.
 
 | Cloudflare field | Value |
 | --- | --- |
-| Worker name | `victronink` |
-| Production branch | `qr-login` |
-| Root directory | `worker` |
+| Project name | `victronink` |
+| Production branch | Keep the default, `main` |
+| Advanced settings → Path | `worker` |
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
-| Build environment | `NODE_VERSION` set to `24` |
+| Enable Preview builds | Off |
+| Protect with Cloudflare Access | Off for public pairing |
+| Node.js version | 24 (set `NODE_VERSION` to `24` only if needed) |
+
+If the setup screen has no branch selector, Cloudflare uses the repository default. For an existing Worker, verify **Settings → Build → Branch control** points to `main`.
 
 ### Register with Victron and enable sign-in
 
