@@ -5,6 +5,9 @@ local B={}
 B.names={"SOLAR","BATTERY","GRID","CONSUMPTION"}
 B.icons={"sun","cell","grid","house"}
 B.boxes={{10,130,225,213},{245,130,225,213},{10,350,225,202},{245,350,225,202},{11,730,224,39},{245,730,224,39}}
+function B.height(a,i)
+    return i>4 and a.link and a.link.qrLogin and 58 or B.boxes[i][4]
+end
 local function str(s) if type(s)=="string" and s~="" then return s end end
 local function number(n) if type(n)=="number" and n==n and abs(n)<1e12 then return n end end
 function B.val(d,key)
@@ -55,7 +58,21 @@ local function gauge(g,c,y,percent)
     end
     text(g,c,y-13,122,unit(percent,"%.0f","%"),44,true)
 end
-local function header(ctx,g,d,a,T)
+local function countdown(g,seconds)
+    local x,y,r=433,98,15
+    if seconds>60 then
+        -- Backoff can last several minutes. Never show a fictitious 60s cycle.
+        text(g,x,y,55,fmt("%dm",math.ceil(seconds/60)),17,true)
+    elseif seconds<=0 then
+        g:circle(x,y,r,{line_width=3})
+        for dx=-6,6,6 do g:circle(x+dx,y,2,{fill=true}) end
+    else
+        g:circle(x,y,r,{line_width=1})
+        if seconds<60 then g:arc(x,y,r,270,270+(60-seconds)*6,{line_width=4}) end
+        text(g,x,y,23,tostring(seconds),15,true)
+    end
+end
+local function header(ctx,g,d,a,T,remaining)
     ink.brand(g,16,24)
     local b,r,t=ctx.device:battery(),ctx.device:radios(),ctx.clock:now()
     icon(g,"wifi",365,23)
@@ -69,11 +86,8 @@ local function header(ctx,g,d,a,T)
     local sys=str(d.states.system_state)
     local bs=charger(d)
     local status = sys and (sys..(bs~="--" and " · "..T(bs) or "")) or T(bs=="--" and "Status unavailable" or bs)
-    text(g,47,98,274,status,21,true,"left")
-    local alarm=d.states.has_alarm
-    if alarm==false then icon(g,"check",351,98) end
-    text(g,459,98,alarm==false and 91 or 130,
-        alarm==false and T("No alarms") or alarm==true and T("Alarm") or T("Alarms --"),19,false,"right")
+    text(g,47,98,remaining and 350 or 412,status,21,true,"left")
+    if remaining then countdown(g,remaining) end
 end
 function B.stamp(ctx,a)
     local d=a.d
@@ -144,11 +158,13 @@ local function loads(g,a,V,T)
         text(g,454,y,92,power(V(k)),17,false,"right")
     end
 end
-local function today(g,d,T)
+local function today(g,d,T,warning)
     local t=d.today or {}
     line(g,13,564,467,564)
     text(g,18,583,150,T("TODAY"),23,true,"left")
-    if str(t.updated_at) then
+    if warning then
+        text(g,462,583,318,warning,15,true,"right")
+    elseif str(t.updated_at) then
         local tm=t.updated_at:match("T(%d%d:%d%d)")
         if tm then text(g,462,583,265,T("Totals").." · "..tm.." UTC",15,false,"right") end
     end
@@ -166,8 +182,14 @@ function B.draw(ctx,g,a,locked)
     local function V(k) return B.val(d,k) end
     local function T(k) return ctx.i18n:t(k) end
     local focus=not locked and a.focus
+    local remaining,warning
+    if not locked and a.link and a.link.qrLogin then
+        remaining=a.link.busy and 0 or a.link:due(ctx)
+        if a.err or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
+        elseif not a.age then warning=T("Time unknown") end
+    end
     g:clear()
-    header(ctx,g,d,a,T)
+    header(ctx,g,d,a,T,remaining)
     for i=1,4 do
         local b=B.boxes[i]
         local x,y=b[1],b[2]
@@ -177,13 +199,13 @@ function B.draw(ctx,g,a,locked)
         text(g,x+61,y+26,140,T(B.names[i]),i==4 and 19 or 23,true,"left")
         if not locked then icon(g,"next",x+208,y+26) end
     end
-    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T); today(g,d,T)
+    solar(g,a,V,T); battery(g,d,V,T); grid(g,a,V,T); loads(g,a,V,T); today(g,d,T,warning)
     if locked then
         text(g,240,750,445,T("Unlock to view details"),19,true)
     else
-        ink.button(g,11,730,224,39,T("Details"),focus==5)
-        ink.button(g,245,730,224,39,T("Settings"),focus==6,true)
+        ink.button(g,11,730,224,B.height(a,5),T("Details"),focus==5)
+        ink.button(g,245,730,224,B.height(a,6),T("Settings"),focus==6,true)
     end
-    text(g,240,783,451,B.stamp(ctx,a),15)
+    if not remaining then text(g,240,783,451,B.stamp(ctx,a),15) end
 end
 return B

@@ -305,7 +305,8 @@ class DirectReader(ReaderHost):
         self.g.answer = "  " + TOKEN + "\n"
         self.paired()
         self.expects("Home", "8.40", "86%", "+1.20 kW", "Charging", "EXPORTING", "2.40",
-                     "No alarms", "42.6 kWh", "17.8 kWh", "1.2 kWh", "18.4 kWh", "Just now")
+                     "42.6 kWh", "17.8 kWh", "1.2 kWh", "18.4 kWh", "Just now")
+        self.assertNotIn("No alarms", self.labels)
         self.assertEqual(json.loads(self.files[AUTH]), {"key": TOKEN, "user": 12, "site": 35})
         self.assertEqual([k for k, v in self.files.items() if TOKEN in v], [AUTH])
         for private in ("private-identifier", "omit@example.invalid", "rawValue"):

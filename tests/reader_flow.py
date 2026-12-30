@@ -193,7 +193,8 @@ class ReaderTest(ReaderHost):
             self.assertEqual(result["source"]["kind"],"victron_mcp")
             # Confirming a choice rechecks current access before binding the reader.
             self.assertEqual(calls,["list_installations","list_installations","get_live_status","get_energy_stats"])
-            self.expects("Test site", "3.37", "IMPORTING", "Alarms --")
+            self.expects("Test site", "3.37", "IMPORTING")
+            self.assertNotIn("Alarms --", self.labels)
             self.assertNotIn("8.40", self.labels)
             self.assertNotIn("No alarms", self.labels)
             for secret in ("server-only", "upstream-only", "renewal-only"):
