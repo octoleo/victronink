@@ -83,7 +83,7 @@ class Handoff(OAuthBase):
         self.sites()
         self.readings()
         self.g.advance(60)
-        self.readings(daily=False)
+        self.readings()
 
 
 if __name__ == "__main__":

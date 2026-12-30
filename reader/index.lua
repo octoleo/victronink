@@ -26,16 +26,14 @@ local function step(ctx)
     a.timer=nil
     if a.link.pair then ctx.device:keep_awake(150000)
     elseif a.p.awake then awake(ctx) end
-    if a.link.connected and a.link:due(ctx)<=0 and a.link:refresh(ctx,changed) then
-        -- Most responses are quick. Avoid flashing a busy frame just before
-        -- the result. The completion callback replaces this timer.
-        if a.page=="board" and a.link.qrLogin and a.link.busy then
-            a.timer=ctx:after(2500,function(c)
-                a.timer=nil
-                if a.page=="board" and a.link.busy then c:invalidate() end
-            end)
+    if a.link.connected and a.link:due(ctx)<=0 and not a.link.busy then
+        if a.note=="VRM refreshed" then a.note=nil end
+        if a.link:refresh(ctx,changed) then
+            -- Pending requests have their own next deadline. A synchronous
+            -- failure already scheduled its next attempt through changed().
+            if a.link.qrLogin and a.link.busy then changed(ctx) end
+            return
         end
-        return
     end
     changed(ctx)
 end
@@ -44,20 +42,24 @@ schedule=function(ctx)
     local seconds=60
     if a.link.connected then
         local delay=a.link:due(ctx)
-        if delay>0 then seconds=math.min(seconds,delay) end
-        -- Align the E Ink countdown with the actual request deadline. Menus
-        -- and sleep screens don't need extra redraws. Keep a single timer.
-        if a.page=="board" and a.link.qrLogin and delay>5 then
-            if delay<=15 then seconds=delay-5
-            else seconds=(delay-1)%(delay>60 and 60 or 15)+1 end
+        if delay>0 then seconds=math.min(seconds,delay)
+        elseif a.link.qrLogin and not a.link.busy and not a.link.sites then
+            seconds=1 -- a long request completed after the next deadline
+        end
+        -- Each tick redraws the E Ink panel. Count in five-second steps and
+        -- show the final seconds individually. Only the dashboard needs ticks.
+        if a.page=="board" and a.link.qrLogin and delay>0 then
+            seconds=delay<=5 and 1 or (delay-1)%5+1
         end
     end
     a.timer=ctx:after(math.max(1000,math.ceil(seconds*1000)),step)
 end
 changed=function(ctx)
+    local lostAccess=a.link.qrLogin and a.d and not a.link.connected
     read(ctx)
     if a.page=="connect" and a.d then page(ctx,"board")
     elseif (a.page=="board" or a.page=="details") and not a.d then page(ctx,"connect")
+    elseif lostAccess and a.page~="connect" then page(ctx,"connect")
     else ctx:invalidate() end
     schedule(ctx)
 end
@@ -90,6 +92,18 @@ local function choose(ctx,n)
     page(ctx,home())
     if not a.link:refresh(ctx,changed) then changed(ctx) end
 end
+local function refreshVRM(ctx)
+    if a.link.busy then return end
+    local function complete(c)
+        if a.page=="settings" and not a.link.err then a.note="VRM refreshed" end
+        changed(c)
+    end
+    if not a.link:refresh(ctx,complete,true) then
+        a.note=a.link.err or "VRM busy"
+    elseif a.link.busy then
+        schedule(ctx)
+    end
+end
 local function connect(ctx)
     local l=a.link
     if l.busy then return end
@@ -99,8 +113,14 @@ local function connect(ctx)
         l:discover(c,key,function(active)
             if l.qrLogin then awake(active) end
             if not l.sites then changed(active); return end
-            a.start=1
-            page(active,"sites")
+            local current=1
+            if l.qrLogin and l.connected then
+                for i,site in ipairs(l.sites) do
+                    if site.id==l.site then current=i; break end
+                end
+            end
+            a.start=1+7*((current-1)//7)
+            page(active,"sites",current-a.start+1)
             if #l.sites==1 and not l.connected then choose(active,1) end
         end)
         c:invalidate()
@@ -118,7 +138,7 @@ function on_load(ctx)
     if a.p.awake then awake(ctx) end
     if S.autoConnect and S.autoConnect(a.link) then
         connect(ctx)
-    elseif not a.link:refresh(ctx,changed) then schedule(ctx) end
+    elseif not a.link:refresh(ctx,changed) or (a.link.qrLogin and a.link.busy) then schedule(ctx) end
 end
 local function back(ctx)
     if a.page=="setup" then
@@ -157,7 +177,8 @@ local function settings(ctx,n)
     elseif n==8 then
         if a.link.connected then page(ctx,"disconnect")
         elseif not S.optionClick(a) then connect(ctx) end
-    elseif n==9 then back(ctx) end
+    elseif n==9 then back(ctx)
+    elseif n==10 and S.canRefresh(a.link) then refreshVRM(ctx) end
     ctx:invalidate()
 end
 local function visible()
@@ -209,7 +230,8 @@ local function tap(ctx,x,y)
         if y>=489 and y<551 then return 1 elseif y>=577 and y<639 then return 2 end
     elseif x<=67 and y<=69 then back(ctx)
     elseif a.page=="settings" then
-        if y>=88 and y<624 then return 1+(y-88)//67 elseif y>=723 and y<778 then return 9 end
+        if y>=88 and y<624 then return 1+(y-88)//67 end
+        if y>=723 and y<778 then return S.canRefresh(a.link) and x>=240 and 10 or 9 end
     elseif a.page=="details" and y>=717 and y<773 then return x<240 and 1 or 2
     elseif a.page=="disconnect" and y>=665 and y<727 then return x<240 and 1 or 2
     elseif a.page=="sites" then
@@ -234,7 +256,7 @@ function on_input(ctx,ev)
     local n=a.focus or 1
     if k=="ok" then activate(ctx,n); return true end
     local plus=k=="down" or k=="right"
-    local count=a.page=="board" and 6 or a.page=="settings" and 9 or 2
+    local count=a.page=="board" and 6 or a.page=="settings" and (S.canRefresh(a.link) and 10 or 9) or 2
     if a.link.pair or a.page=="setup" then count=1 end
     if a.page=="sites" then count=visible()+(#a.link.sites>7 and 2 or 0) end
     if a.page=="board" and (k=="left" or k=="right") then n=n%2==0 and n-1 or n+1

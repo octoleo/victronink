@@ -9,7 +9,7 @@ A read-only [Victron VRM](https://vrm.victronenergy.com/) energy dashboard for X
 1. Open Victronink on a Wi-Fi connected reader. Choose **Show QR code**. On a shared reader, first turn off **Settings → Stay signed in**.
 2. Scan the QR code with an iPhone or Android camera. Check that the six digits on the phone match the reader and tap **Continue to Victron**. Only approve a code you requested on your own reader.
 3. Sign in on Victron’s website and approve **read-only** access. Keep the same browser open throughout. Return to the reader.
-4. A single installation opens automatically. Choose one if several appear. **Settings → Change installation** reopens the list.
+4. A single installation opens automatically. If you have several, select one before the first reading. With **Stay signed in** enabled, the reader remembers that installation by its VRM ID across restarts and sleep. **Settings → Change installation** opens the list at your current selection. Cancelling leaves it unchanged.
 
 A code lasts ten minutes. If you cancel, lose the connection during collection or receive an expired code, request a new one. **Pairing setup pending** means the build still needs an operator to register the real address and supply the public client ID. The reader shows no synthetic login link.
 
@@ -20,7 +20,8 @@ The Cloudflare Worker temporarily matches the phone with the correct reader. The
 The reader exchanges the code directly at Victron, requests read-only `vrm:read` access for [Victron MCP](https://mcp.victronenergy.com/mcp), and renews access with Victron. A paired reader can refresh when the Worker is unavailable. Signing in again requires the Worker. This flow needs no phone app, personal token entry or hosted Python service.
 
 - Saved credentials and readings use AES-GCM bound to this reader’s app identifier and the deployment. The identifier is not a hardware secret. Protect the device and storage card. Turning off **Stay signed in** keeps the login and readings in memory for this session and disables saved sleep updates.
-- **Disconnect reader** clears the local login and readings and asks Victron to revoke the refresh token. If the request fails, check access in VRM. A lost device also requires remote revocation.
+- **Settings → Refresh VRM** starts a new MCP session and fetches live readings and Today for the selected installation. It keeps you signed in.
+- **Settings → Sign out** asks for confirmation, clears the local login and saved readings, and requests revocation from Victron. If the request fails, check access in VRM. To switch accounts, choose **Show QR code** and sign in with the new account on your phone.
 - Studio preview networking passes through Studio’s proxy. Use a trusted preview session. Keep login links, registration responses, access tokens, backups and logs private.
 - The QR reader ignores older personal tokens. The [token build](legacy) remains available separately. Remove any old token from Studio and revoke it in VRM when switching. The [original Python pilot](service) is independent.
 
@@ -34,15 +35,15 @@ Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker
 
 ## Dashboard
 
-The ring on the right of the system status row fills clockwise as the seconds count down to the next live reading. To reduce E Ink redraws, it updates at 45, 30, 15 and 5 seconds remaining. Three dots appear if a request takes longer than 2.5 seconds. A longer retry delay appears in minutes. **Details** shows the latest report time.
+The numeric countdown shows when the reader will next try to update. It runs during requests and outages. To limit E Ink redraws it ticks every five seconds, then every second for the last five seconds. Wi-Fi status sits above the reader clock. The battery gauge shows the installation battery.
 
-Current readings come from `get_live_status` about once a minute. The same request includes **System overview** for DC and AC solar power and consumption on the AC input and output. Detail pages omit missing values and keep measured zeros. Set the installed solar capacity in **Settings** to show the rating and scale. Grid export is negative. The battery at top right belongs to the reader.
+Every minute the reader requests live readings with `get_live_status` and the installation’s local-day totals with `get_energy_stats`. Both use the selected VRM installation ID. The **System overview** readings include DC and AC solar power and consumption on the AC input and output when available. Detail pages omit missing values and keep measured zeros. Set the installed solar capacity in **Settings** to show the rating and scale. Grid export is negative.
 
-Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. The app calls `list_installations` on login and site change. It makes no equipment changes.
+When Wi-Fi drops, Victronink keeps the last readings and shows their age. It retries every minute and resumes automatically when it can reach Victron. A server retry deadline can extend the countdown. The app only lists installations on sign-in and when you choose **Change installation**. It makes no equipment changes.
 
 The sleep screen shows the clock at the last wake and the report time in the reader’s local time. It uses the space below the cards for larger daily totals. The X4 draws one frame per wake, so the countdown only runs while the dashboard is open.
 
-**Settings** also controls display name, scales, keep-awake mode and the sleep screen. The device may suspend Wi-Fi wake-ups while reading or on low battery. Saved readings keep their report time. The reader backs off on failures and respects server retry delays. The [header artwork](art/energy.svg) is shared with the launcher icons.
+**Settings** also controls display name, scales, keep-awake mode and the sleep screen. The device may suspend Wi-Fi wake-ups while reading or on low battery. Saved readings keep their report time. The [header artwork](art/energy.svg) is shared with the launcher icons.
 
 ## Studio and tests
 

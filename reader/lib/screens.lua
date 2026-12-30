@@ -22,23 +22,27 @@ local function rows(g,T,list,y,h,focus)
         line(g,18,cy+h//2,462,cy+h//2,1)
     end
 end
+function S.canRefresh(l) return l.qrLogin and l.connected end
 function S.settings(ctx,g,a)
     local T,p,l=tr(ctx),a.p,a.link
     title(g,T("Settings"))
     local function toggle(v) return T(v and "On" or "Off") end
     local function cap(v) return v>0 and string.format("%g kW",v) or T("Unset") end
+    local paired=S.canRefresh(l)
     local options={
         {"Use as sleep screen",toggle(ctx.lockscreen and ctx.lockscreen:is_default()),315},
         {"Keep dashboard awake",toggle(p.awake),315},
         {"Display name",p.alias~="" and p.alias or T("Automatic"),165},
         {"Solar capacity",cap(p.solar)},{"Grid scale",cap(p.grid)},{"AC load scale",cap(p.load)},
-        {l.connected and "Change installation" or "Connect VRM",T(l.connected and "Choose" or "Open"),257},
-        {l.connected and "Disconnect reader" or S.option,T(l.connected and "Review" or S.action(l)),257}
+        {l.connected and "Change installation" or "Connect VRM",
+            paired and l.choice and l.choice.name or T(l.connected and "Choose" or "Open"),257},
+        {l.connected and (paired and "Sign out" or "Disconnect reader") or S.option,T(l.connected and "Review" or S.action(l)),257}
     }
     rows(g,T,options,88,67,a.focus)
-    text(g,240,657,447,T(a.note or (l.busy and "Connecting..." or l.err or "Wi-Fi wakes use extra battery.")),17,true)
+    text(g,240,657,447,T(l.busy and "Connecting..." or a.note or l.err or "Wi-Fi wakes use extra battery."),17,true)
     text(g,240,690,446,T("Books use their own static sleep cover."),17)
-    I.button(g,12,723,456,55,T("Back"),a.focus==9)
+    I.button(g,12,723,paired and 222 or 456,55,T("Back"),a.focus==9)
+    if paired then I.button(g,246,723,222,55,T("Refresh VRM"),a.focus==10) end
 end
 function S.details(ctx,g,a)
     local T,d=tr(ctx),a.d
@@ -91,6 +95,9 @@ function S.sites(ctx,g,a)
     line(g,18,119,462,119,1)
     for i=first,math.min(first+6,#sites) do
         local site=sites[i]
+        if l.qrLogin and site.id==l.site then
+            g:circle(13,154+(i-first)*68,5,{fill=true})
+        end
         list[#list+1]={site.name,tostring(site.id),290}
     end
     -- Names come from the account. Even a site named "Grid" must stay literal.
@@ -106,12 +113,12 @@ function S.sites(ctx,g,a)
 end
 function S.disconnect(ctx,g,a)
     local T=tr(ctx)
-    title(g,T("Disconnect reader"))
-    text(g,240,258,445,T("Disconnect from Victron?"),23,true)
+    title(g,T(a.link.qrLogin and "Sign out" or "Disconnect reader"))
+    text(g,240,258,445,T(a.link.qrLogin and "Sign out on this reader?" or "Disconnect from Victron?"),23,true)
     S.disconnectNote(g,T,a.link)
     local note=a.note or a.link.err
     if note then text(g,240,430,445,T(note),17,true) end
     I.button(g,12,665,222,62,T("Cancel"),a.focus==1)
-    I.button(g,246,665,222,62,T("Disconnect"),a.focus==2)
+    I.button(g,246,665,222,62,T(a.link.qrLogin and "Sign out" or "Disconnect"),a.focus==2)
 end
 return S

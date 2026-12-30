@@ -180,11 +180,13 @@ assert(args.kind=="energy" and args.interval=="days")
 success(daily)
 local cached=assert(reply.data)
 assert(cached.today.solar_kwh==15.5)
-sec=sec+899
+sec=sec+60
 refresh(cached)
 success(live)
-assert(not job and reply.data.today.solar_kwh==15.5)
-sec=sec+1
+assert(sent.params.name=="get_energy_stats")
+success(copy(daily,{summary_kwh={solar_production=16}}))
+assert(not job and reply.data.today.solar_kwh==16 and reply.data.today.fetched==sec)
+sec=sec+60
 refresh(cached)
 success(live)
 respond(429,"private error",{["retry-after"]="120"})
@@ -201,6 +203,88 @@ initialize("session-two")
 success(live)
 respond(401,"unauthorized")
 assert(not reply.data and reply.status==401)
+
+-- A partial response can update only the matching section, with its own
+-- timestamp. Keep valid totals until the installation's midnight.
+refresh(cached)
+respond(200,"bad live reply")
+assert(sent.params.name=="get_energy_stats")
+success(copy(daily,{summary_kwh={solar_production=17}}))
+assert(reply.err and reply.data.source.timestamp==1709210096)
+assert(reply.data.today.solar_kwh==17 and reply.data.today.fetched==sec)
+refresh(reply.data)
+success(copy(live,{pv_power_w=5500}))
+respond(200,"bad daily reply")
+assert(reply.err and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
+local saved=sec
+sec=reply.data.today.expires_epoch-1
+refresh(reply.data)
+success(live)
+sec=sec+1
+success(daily)
+assert(reply.err and not next(reply.data.today))
+sec=saved
+
+-- Both requests run on the same cadence. Timeouts and offline responses
+-- count from the start of the poll, even after consecutive failures.
+local Link=require("lib.link")
+reset()
+setmetatable(link,Link)
+link.connected,link.site,link.choice,link.remember=true,site.id,site,false
+link.grant={access="simulated",expires=sec+3600}
+local function poll(manual) return link:refresh(ctx,function() end,manual) end
+assert(poll())
+initialize("first")
+success(live); success(daily)
+assert(link:due(ctx)==60 and not poll())
+sec=sec+60
+assert(poll() and sent.params.name=="get_live_status")
+sec=sec+6
+assert(link:due(ctx)==54 and not poll(true))
+local function offline() respond(0,"",{},{ok=false,err="no_network"}) end
+offline()
+assert(sent.params.name=="get_energy_stats")
+sec=sec+5
+offline()
+assert(link.err=="Reader offline" and link.snapshot.today.solar_kwh==15.5 and link:due(ctx)==49)
+for _=1,3 do
+    sec=sec+link:due(ctx)
+    assert(poll() and job.req.body:find('"method":"initialize"',1,true))
+    offline()
+    assert(link:due(ctx)==60 and not poll())
+end
+sec=sec+60
+assert(poll())
+initialize("recovered")
+success(live); success(daily)
+assert(not link.err and link:due(ctx)==60 and poll(true))
+initialize("manual")
+respond(429,"",{["retry-after"]="180"})
+assert(link:due(ctx)==180 and not job and not poll(true))
+sec=sec+180
+local clock=ctx.clock.now
+ctx.clock.now=function() return {valid=false} end
+ms=2147483000
+assert(poll() and not job and link.err=="Set the reader clock" and link:due(ctx)==60)
+ms=(ms+31000)&0x7fffffff
+assert(link:due(ctx)==29 and not poll())
+ctx.clock.now=clock
+-- A faster Wi-Fi join on the next scheduled wake leaves a 58-second gap
+-- between callbacks, even though the host wakes exactly once a minute.
+ctx.lock={net=true,reason="timer"}
+sec=sec-sec%60+64
+link.startedMs,link.mcp=nil,nil
+assert(poll())
+initialize("wake-one")
+success(live); success(daily)
+sec=sec+58
+link.startedMs,link.mcp=nil,nil
+assert(poll())
+initialize("wake-two")
+respond(503,"",{["retry-after"]="120"})
+assert(link:due(ctx)==120 and not poll())
+ctx.lock=nil
+sec=saved
 
 for _,bad in ipairs({{next_offset=0},{next_offset=1.5},{installations={{id_site=-1}}},
         {offset=123},{installations=null},{installations={id_site=42}},

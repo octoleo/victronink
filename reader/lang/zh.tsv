@@ -141,3 +141,9 @@ Check access in VRM	请在 VRM 中检查授权
 Renewing login	正在更新登录凭据
 Removes your login and saved readings.	将移除您的登录信息和保存的读数。
 Also requests revocation from Victron.	同时向 Victron 请求撤销授权。
+Sign out	退出登录
+Sign out on this reader?	要在本设备上退出登录吗？
+Refresh VRM	刷新 VRM
+VRM refreshed	VRM 已刷新
+Input	输入
+Output	输出
