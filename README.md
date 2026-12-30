@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/store/cover.png"><img src="docs/store/cover.png" width="100%" alt="Victronink — Victron VRM for Xteink readers. “Energy. Anytime. Anywhere.” — Victron Energy"></a>
+  <a href="docs/store/cover.png"><img src="docs/store/cover.png" width="100%" alt="Victronink — Victron VRM dashboard for Xteink readers. “Energy. Anytime. Anywhere.” — Victron Energy"></a>
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 # Victronink
 
-See where your solar power is going, how much charge is left and what you’ve used today. Scan a QR code with your phone to connect your Xteink reader to [Victron VRM](https://vrm.victronenergy.com/) with read-only access.
+Victronink is a read-only [Victron VRM](https://vrm.victronenergy.com/) dashboard for Xteink readers. Scan a QR code with your phone to see solar production, battery charge, grid imports and exports, and daily energy use on one screen.
 
 [Dashboard](#dashboard) · [Solar](#solar) · [Battery](#battery) · [Grid](#grid) · [Consumption](#consumption) · [Today](#today) · [Sleep screen](#sleep-screen)
 
@@ -111,7 +111,7 @@ With **Stay signed in** enabled, Victronink can reopen the last saved readings w
 ## Artwork
 
 <p align="center">
-  <a href="docs/store/icon.png"><img src="docs/store/icon.png" width="256" alt="Victronink’s white cable and orange plug on blue. “Energy. Anytime. Anywhere.” — Victron Energy"></a>
+  <a href="docs/store/icon.png"><img src="docs/store/icon.png" width="256" alt="White sine-wave cable with an orange plug above the Victronink name on blue"></a>
 </p>
 <p align="center">
   <a href="docs/store/icon.svg">Vector icon</a> ·
