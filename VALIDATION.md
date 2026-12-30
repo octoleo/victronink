@@ -10,7 +10,7 @@ The reader tests exercise the actual Lua entry points with synthetic credentials
 | Registration | Exact callback and public client, read-only scope, grants, refusal of secrets and incomplete metadata, offline reader configuration |
 | Reader | Classic and Pro, English and Chinese, installation selection, optional persistence, encrypted files, scoped cache, lock wake, refresh rotation, revocation and storage faults |
 | Transport | JSON and finite SSE, session reinitialization, bounded paging, timestamps, missing fields, local-day totals and backoff |
-| Deployment | Wrangler dry run and a test that the shipped reader sends the configured Worker client ID. Victron accepted the public client for `https://victronink.octoleo.workers.dev/oauth/callback`. |
+| Deployment | Wrangler dry run and a test that the shipped reader sends the configured Worker client ID. Victron accepted the public client for `https://victronink.octoleo.org/oauth/callback`. |
 
 Before release, test phone approval on iPhone and Android, verify grant renewal and compare live measurements with VRM on both readers. Check the Cloudflare hostname from a physical reader, including HTTPS, headers, time budget and battery use. Test a revoked grant and a dropped Wi-Fi connection. The host supports one request at a time and retains at most 128 KiB of each response.
 

@@ -4,11 +4,19 @@ One deployment handles sign-in for every reader using that deployment's public O
 
 ## Current deployment
 
-Victron accepted `https://victronink.octoleo.workers.dev/oauth/callback`. The public client ID is in `vars.CLIENT_ID` in [wrangler.json](wrangler.json) and in the [reader settings](../reader/lib/deployment.lua). Git deployments supply it automatically. Skip registration and manual variables for this hostname. Check [Worker health](https://victronink.octoleo.workers.dev/health) for `{"ready":true}`, then test phone sign-in separately.
+Victron accepted `https://victronink.octoleo.org/oauth/callback`. The public client ID is in `vars.CLIENT_ID` in [wrangler.json](wrangler.json) and in the [reader settings](../reader/lib/deployment.lua). Git deployments supply it automatically. Skip registration and manual variables for this hostname. Check [Worker health](https://victronink.octoleo.org/health) for `{"ready":true}`, then test phone sign-in separately.
+
+### Production and preview addresses
+
+Cloudflare serves [production and previews](https://developers.cloudflare.com/workers/previews/custom-domains/) on the custom domain. The exact route is `victronink.octoleo.org` with `enabled` and `previews_enabled` set to `true`. The two `workers.dev` settings, `workers_dev` and `preview_urls`, remain off. Preview URLs are available for deployed previews. Creating preview builds is a separate setting.
+
+Use `https://victronink.octoleo.org` for every reader, including Studio. A request to start a pairing on a preview returns HTTP 307 to the production `/pair` endpoint. The phone URL, browser cookie and Victron callback use the registered host. Polls and callbacks stay on their original host. Never register a wildcard or temporary preview URL with Victron.
+
+When updating from the old `workers.dev` build, sign in once with a fresh QR. The reader binds saved credentials to the origin and client ID. Readers running the old version must update before starting a new pairing.
 
 ## Set up another hostname
 
-Before deploying a fork, remove `vars.CLIENT_ID` in `worker/wrangler.json`, reset `reader/lib/deployment.lua` to `return {}` and use your own repository in the steps below. Keep each deployment's registration record separate.
+To deploy a fork, choose a hostname in a Cloudflare zone you control. In `worker/wrangler.json`, change the route pattern to that hostname, set `vars.PAIRING_ORIGIN` to its HTTPS origin and remove `vars.CLIENT_ID`. Reset `reader/lib/deployment.lua` to `return {}` in your fork. Keep each deployment’s private registration record separate.
 
 1. In [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), choose **Create application → GitHub**. Select your fork. If the Worker already exists, use its **Settings → Builds → Connect** instead.
 2. Use the settings below. Choose **Deploy**. The configuration creates the SQLite-backed Durable Object and rate limit bindings. The [Workers Free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) supports these objects within its quotas.
@@ -22,7 +30,7 @@ Before deploying a fork, remove `vars.CLIENT_ID` in `worker/wrangler.json`, rese
 | Advanced settings → Path | `worker` |
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
-| Enable Preview builds | Off |
+| Enable Preview builds | Optional for branch previews |
 | Protect with Cloudflare Access | Off for public pairing |
 | Node.js version | 24 (set `NODE_VERSION` to `24` only if needed) |
 
@@ -36,20 +44,21 @@ From the repository root on Linux, enter the Worker address without a path. The 
 
 ```bash
 read -rp "Public Worker origin: " origin
-python3 service/register_public.py --origin "$origin"
+record="$HOME/.config/victronink/${origin#https://}.registration.json"
+python3 service/register_public.py --origin "$origin" --output "$record"
 ```
 
 For a new deployment only, submit one registration request. If the request times out or Victron returns different settings, keep the private record and investigate before attempting another registration.
 
 ```bash
-python3 service/register_public.py --origin "$origin" --apply
+python3 service/register_public.py --origin "$origin" --output "$record" --apply
 ```
 
 Write the verified public settings to the reader and retrieve just the **public client ID** from the local record.
 
 ```bash
-python3 service/register_public.py --origin "$origin" --configure-reader
-python3 service/register_public.py --origin "$origin" --show-id
+python3 service/register_public.py --origin "$origin" --output "$record" --configure-reader
+python3 service/register_public.py --origin "$origin" --output "$record" --show-id
 ```
 
 1. Set `vars.CLIENT_ID` in `worker/wrangler.json` to the public ID printed above. Commit the Worker and reader settings together and push to the production branch.

@@ -88,7 +88,7 @@ async function phone(request, env, origin, id) {
   if (!challenge) return expired();
   const auth = new URL(ISSUER + "/authorize");
   auth.search = new URLSearchParams({
-    client_id: env.CLIENT_ID, redirect_uri: origin + CALLBACK, response_type: "code",
+    client_id: env.CLIENT_ID, redirect_uri: env.PAIRING_ORIGIN + CALLBACK, response_type: "code",
     resource: ISSUER + "/mcp", scope: "vrm:read", code_challenge: challenge,
     code_challenge_method: "S256", state,
   });
@@ -120,7 +120,8 @@ async function route(request, env) {
   if (url.protocol !== "https:") return invalid();
   const path = url.pathname, method = request.method;
   if (path !== CALLBACK && url.search) return invalid();
-  const ready = typeof env.CLIENT_ID === "string" && /^[!-~]{1,256}$/.test(env.CLIENT_ID);
+  const ready = typeof env.CLIENT_ID === "string" && /^[!-~]{1,256}$/.test(env.CLIENT_ID)
+    && typeof env.PAIRING_ORIGIN === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.PAIRING_ORIGIN);
   if (method === "GET") {
     if (path === "/health") return json(200, { ready });
     if (path === "/") return page("Connect your reader", "<p>Open Victronink on your Xteink and scan the QR code to get started.</p>");
@@ -128,6 +129,11 @@ async function route(request, env) {
     if (path === "/denied") return page("Access wasn’t granted", "<p>To try again, scan a new QR code on your reader.</p>");
   }
   if (!ready) return json(503, { error: "not_configured" });
+  // Cloudflare previews have independent hostnames and storage. Only start a
+  // pairing on the host registered with Victron. Never forward codes or polls.
+  if (method === "POST" && path === "/pair" && url.origin !== env.PAIRING_ORIGIN) {
+    return new Response(null, { status: 307, headers: { Location: env.PAIRING_ORIGIN + "/pair" } });
+  }
   const limit = path === "/pair" ? env.STARTS : env.REQUESTS;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (!(await limit.limit({ key: ip })).success) {

@@ -26,7 +26,9 @@ The reader exchanges the code directly at Victron, requests read-only `vrm:read`
 
 ## Pairing service
 
-This build uses [victronink.octoleo.workers.dev](https://victronink.octoleo.workers.dev/health). Victron accepted the exact callback `https://victronink.octoleo.workers.dev/oauth/callback` for a public client with read-only access. The reader and Worker share its public client ID through `reader/lib/deployment.lua` and `worker/wrangler.json`. No Cloudflare setup or personal API token is needed to use this build.
+This build uses [victronink.octoleo.org](https://victronink.octoleo.org/health). Victron accepted the exact callback `https://victronink.octoleo.org/oauth/callback` for a public client with read-only access. The reader and Worker share its public client ID through `reader/lib/deployment.lua` and `worker/wrangler.json`. No Cloudflare setup or personal API token is needed to use this build.
+
+The installed reader and Xteink Studio use the same sign-in address. When upgrading from the original `workers.dev` build, scan a new QR once. Saved credentials are bound to the old address and public client.
 
 Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker guide](worker/README.md) explains how to check this deployment or register a different hostname.
 

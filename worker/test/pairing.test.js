@@ -60,6 +60,29 @@ async function login(fetch) {
   return { ...p, callback };
 }
 
+test("a preview starts pairing on the registered host and never forwards an existing session", async t => {
+  const fetch = worker(t);
+  const preview = "https://changes.victronink.example.test";
+  const start = await post(fetch, preview + "/pair", {
+    client_id: CLIENT, code_challenge: rand(), poll_challenge: rand(),
+  });
+  assert.equal(start.status, 307);
+  assert.equal(start.headers.get("location"), ORIGIN + "/pair");
+  assert.equal(start.headers.get("set-cookie"), null);
+  const { callback, headers, proof } = await login(fetch);
+  const denied = callback + "&error=access_denied";
+  for (const response of [
+    await fetch(preview + denied, { headers }),
+    await post(fetch, preview + "/poll", proof),
+    await post(fetch, preview + "/cancel", proof),
+  ]) {
+    assert.equal(response.status, 410);
+    assert.equal(response.headers.get("location"), null);
+  }
+  assert.equal((await fetch(denied, { headers })).status, 303);
+  assert.equal((await post(fetch, "/poll", proof)).status, 403);
+});
+
 test("a real local SQLite object delivers one code to the reader and stops", async t => {
   const fetch = worker(t);
   const { callback, headers, proof } = await login(fetch);

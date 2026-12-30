@@ -29,6 +29,7 @@ export function worker(t, client = "reader-test", timeTest = false) {
       }`,
   };
   const env = client ? { CLIENT_ID: { type: "text", value: client } } : {};
+  env.PAIRING_ORIGIN = { type: "text", value: "https://victronink.example.test" };
   const exports = {};
   for (const { name, class_name } of cfg.durable_objects.bindings) {
     env[name] = { type: "durable-object", worker: cfg.name, exportName: class_name };

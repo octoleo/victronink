@@ -3,10 +3,16 @@
   "name": "victronink",
   "main": "src/index.js",
   "compatibility_date": "2026-04-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
+  "routes": [
+    { "pattern": "victronink.octoleo.org", "custom_domain": true, "enabled": true, "previews_enabled": true }
+  ],
   "keep_vars": true,
-  "vars": { "CLIENT_ID": "vmc1.gAAAAABrNLt3EtcXJKGV3gujz7VphVoeAnH5Rj3z-r_4YcdDapmCSegDrWspAIFB4Ja8ZBE1nnCT8zVbfivyBE342fpYehVsDh7L7R6IhFYo3CiJYYwp9Fcp1UKiO-qkSXVKOU8sHUYGMqkCey-26jSdaqAoWfJva5grC7rEuuYEM_ipJw32f-rKeNSgjlrW7iou4ULzzK5y63WUMGjawnMkb6knJglJfw" },
+  "vars": {
+    "PAIRING_ORIGIN": "https://victronink.octoleo.org",
+    "CLIENT_ID": "vmc1.gAAAAABrNMvdb0wxnreRNNgKJTCyVC9i8mpGkt6Y5ykLaH1um1NxTR0BoxN1P_E6RmErM9ew88vCIPTiBzWFdwvlm7CRdOLPA8sBBQqewC298_dk6ZkMWGHw-fPpvmnKqa4Og5tKC6xARuBx3s8FfrHM_K2easqUjYj60crQwOl7n05KhWvia7I3g8HEU2DKW0AorD96ToIL"
+  },
   "observability": { "enabled": false },
   "durable_objects": {
     "bindings": [{ "name": "PAIRS", "class_name": "Pairing" }]

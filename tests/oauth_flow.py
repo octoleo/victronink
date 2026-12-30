@@ -143,6 +143,13 @@ class OAuthTests(OAuthBase):
         self.start()
         deployed = self.vm.execute((self.directory / module).read_text())
         worker = json.loads((ROOT / "worker/wrangler.json").read_text())
+        self.assertEqual(deployed.origin, worker["vars"]["PAIRING_ORIGIN"])
+        self.assertFalse(worker["workers_dev"])
+        self.assertFalse(worker["preview_urls"])
+        self.assertEqual(worker["routes"], [{
+            "pattern": deployed.origin.removeprefix("https://"), "custom_domain": True,
+            "enabled": True, "previews_enabled": True,
+        }])
         self.expects("Show QR code")
         self.tap(200, 520)
         req = self.req(deployed.origin + "/pair")
