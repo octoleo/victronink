@@ -86,11 +86,13 @@ function g:rect(x,y,w,h,o)
 end
 function g:circle(x,y,r,o)
     integer(r,0,32767); check(x-r,y-r); check(x+r,y+r); style("circle",o,x,y,r)
+    if x==433 and y==98 and r==15 then frame.ring=true end
 end
 function g:arc(x,y,r,s,e,o)
     integer(r,0,32767); check(x-r,y-r); check(x+r,y+r)
     assert(math.type(s)=="integer" and math.type(e)=="integer")
     style("arc",o,x,y,r,s,e)
+    if x==433 and y==98 and r==15 then frame.sweep=e-s; assert(s==270) end
 end
 local function points(kind,pts,o)
     assert(#pts%2==0 and #pts<257 and #pts>=(kind=="polygon" and 6 or 4))
@@ -122,9 +124,10 @@ function g:text_box(x,y,w,h,s,o)
     self:text(x+offset,y+h//2,s,o)
 end
 local exported=false
-local function draw(name,data,focus,locked,age)
+local function draw(name,data,focus,locked,age,link)
     frame={name=name,count=0,labels={},bytes=0}
-    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus},locked)
+    board.draw(ctx,g,{p={solar=10,grid=5,load=5},d=data,age=age,focus=focus,link=link},locked)
+    assert(not (frame.labels["No alarms"] or frame.labels["Alarm"] or frame.labels["Alarms --"]))
     assert(frame.header and frame.header.x==16 and frame.header.y==6)
     assert(frame.header.right<=340 and frame.header.bottom<=45,"Header overlaps status or site name")
     frames=frames+1
@@ -150,6 +153,16 @@ for i=1,6 do draw("focus"..i,demo,i) end
 local live={source={kind="victron_mcp"},site={name=string.rep("Long site ",12)},states={},metrics={},today={}}
 local missing=draw("missing",live)
 assert(missing.labels["--"] and not missing.labels["No alarms"] and not missing.labels["0.00 kW"])
+local countdown={qrLogin=true,due=function(self) return self.seconds end}
+for _,left in ipairs({60,50,30,10,5}) do
+    countdown.seconds=left
+    local f=draw("countdown"..left,live,5,false,60-left,countdown)
+    assert(f.ring and f.labels[tostring(left)] and (f.sweep or 0)==(60-left)*6)
+end
+countdown.busy=true
+local busy=draw("refreshing",live,nil,false,61,countdown)
+assert(busy.ring and not busy.labels["5"])
+assert(not draw("sleep",live,nil,true,61,countdown).ring)
 for name,value in pairs({battery_soc_percent=100,grid_power_w=415,pv_power_w=0,ac_loads_w=6400}) do
     live.metrics[name]={quality="available",value=value}
 end

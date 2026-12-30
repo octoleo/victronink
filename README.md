@@ -32,7 +32,9 @@ Cloudflare deploys the Worker from the `worker` directory on `main`. The [Worker
 
 ## Dashboard
 
-Current readings come from `get_live_status` about once a minute. Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. `list_installations` is used on login and site change. The app makes no equipment changes. Dashes mean a reading is missing. Alarm status, phase details and the AC/DC solar split may be unavailable through MCP. Set the solar capacity in Settings to show a scale. Grid export is negative. The battery at top right belongs to the reader.
+The ring on the right of the system status row fills clockwise as the seconds count down to the next live reading. It updates every ten seconds and once more at five seconds. Three dots mean a request is in progress. A longer retry delay appears in minutes. The ring is hidden while locked. **Details** shows the latest report time.
+
+Current readings come from `get_live_status` about once a minute. Daily totals come from `get_energy_stats` for the installation’s local day, normally every 15 minutes. `list_installations` is used on login and site change. The app makes no equipment changes. Dashes mean a reading is missing. Phase details and the AC/DC solar split may be unavailable through MCP. Set the solar capacity in Settings to show a scale. Grid export is negative. The battery at top right belongs to the reader.
 
 **Settings** also controls display name, scales, keep-awake mode and the sleep screen. The device may suspend Wi-Fi wake-ups while reading or on low battery. Saved readings keep their report time. The reader backs off on failures and respects server retry delays. The [header artwork](art/energy.svg) is shared with the launcher icons.
 

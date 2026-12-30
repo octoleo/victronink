@@ -181,6 +181,63 @@ class OAuthTests(OAuthBase):
         self.readings(daily=False)
         self.assertIsNone(self.g.prompt)
 
+    def test_countdown_tracks_request_deadline_without_extra_requests(self):
+        self.paired()
+        self.vm.execute("paints=0; ctx.invalidate=function() paints=paints+1 end")
+        self.assertIn("60", self.labels)
+        self.assertNotIn("Latest report", " ".join(self.labels))
+        for tick, seconds in enumerate((50, 40, 30, 20, 10, 5), 1):
+            self.g.advance(5 if seconds == 5 else 10)
+            self.assertEqual(self.g.paints, tick)
+            self.assertIsNone(self.g.job)
+            self.draw()
+            self.assertIn(str(seconds), self.labels)
+        self.g.advance(4)
+        self.assertIsNone(self.g.job)
+        self.g.advance(1)
+        self.req(VIC + "/mcp")
+        self.draw()
+        self.assertNotIn("5", self.labels)
+        self.g.advance(3)
+        self.readings(daily=False)
+        self.assertIn("57", self.labels)
+        self.g.advance(7)
+        self.draw()
+        self.assertIn("50", self.labels)
+
+    def test_countdown_stops_in_menus_and_on_leave(self):
+        self.paired()
+        self.tap(85, 780)
+        self.expects("Dashboard", "Latest report")
+        self.vm.execute("paints=0; ctx.invalidate=function() paints=paints+1 end")
+        self.g.advance(23)
+        self.assertEqual(self.g.paints, 0)
+        self.key("back")
+        self.assertIn("37", self.labels)
+        self.g.advance(7)
+        self.assertEqual(self.g.paints, 2)
+        self.draw()
+        self.assertIn("30", self.labels)
+        self.tap(330, 780)
+        self.expects("Solar capacity")
+        self.key("back")
+        self.g.on_leave(self.g.ctx)
+        paints = self.g.paints
+        self.g.advance(80)
+        self.assertEqual(self.g.paints, paints)
+        self.assertIsNone(self.g.job)
+
+    def test_countdown_resume_refreshes_overdue_readings(self):
+        self.start(touch=False)
+        self.paired()
+        self.g.epoch += 70
+        self.g.on_resume(self.g.ctx)
+        self.req(VIC + "/mcp")
+        self.readings(daily=False)
+        self.assertIn("60", self.labels)
+        self.g.advance(60)
+        self.req(VIC + "/mcp")
+
     def test_qr_rejects_modified_destination_or_invalid_session(self):
         for changes in ({"phone_url": "https://wrong.test/p/" + SESSION},
                         {"expires_in": 601}, {"match_code": "notnum"}, {"id": "wrong"}):
@@ -334,6 +391,7 @@ class OAuthTests(OAuthBase):
         self.paired()
         self.g.advance(60)
         self.respond({},429,{"retry-after":"300"})
+        self.expects("VRM busy", "5m")
         self.start(epoch=self.epoch+367)
         self.expects("VRM busy","Home")
         self.assertIsNone(self.g.job)

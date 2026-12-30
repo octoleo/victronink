@@ -10,21 +10,26 @@ local function read(ctx)
     a.err=a.link.err
 end
 local function home() return a.d and "board" or "connect" end
+local changed,schedule
 local function page(ctx,name,focus)
+    local wasBoard=a.page=="board"
     a.page=name
     a.focus=not ctx.input.pointer and (focus or 1) or nil
     a.note=nil
+    if a.timer and a.link.qrLogin and wasBoard~=(name=="board") then schedule(ctx) end
     ctx:invalidate()
 end
 local function awake(ctx)
     ctx.device:keep_awake(a.p.awake and 150000 or 0)
 end
-local changed,schedule
 local function step(ctx)
     a.timer=nil
     if a.link.pair then ctx.device:keep_awake(150000)
     elseif a.p.awake then awake(ctx) end
-    if a.link.connected and a.link:refresh(ctx,changed) then return end
+    if a.link.connected and a.link:due(ctx)<=0 and a.link:refresh(ctx,changed) then
+        if a.page=="board" and a.link.qrLogin then ctx:invalidate() end
+        return
+    end
     changed(ctx)
 end
 schedule=function(ctx)
@@ -33,6 +38,12 @@ schedule=function(ctx)
     if a.link.connected then
         local delay=a.link:due(ctx)
         if delay>0 then seconds=math.min(seconds,delay) end
+        -- Align the E Ink countdown with the actual request deadline. Menus
+        -- and sleep screens don't need extra redraws. Keep a single timer.
+        if a.page=="board" and a.link.qrLogin and delay>5 then
+            local interval=delay>60 and 60 or delay>10 and 10 or 5
+            seconds=(delay-1)%interval+1
+        end
     end
     a.timer=ctx:after(math.max(1000,math.ceil(seconds*1000)),step)
 end
@@ -185,7 +196,7 @@ local function tap(ctx,x,y)
         if y>=709 and y<780 then return 1 end
     elseif a.page=="board" then
         for i,b in ipairs(B.boxes) do
-            if x>=b[1] and y>=b[2] and x<b[1]+b[3] and y<b[2]+b[4] then return i end
+            if x>=b[1] and y>=b[2] and x<b[1]+b[3] and y<b[2]+B.height(a,i) then return i end
         end
     elseif a.page=="connect" then
         if y>=489 and y<551 then return 1 elseif y>=577 and y<639 then return 2 end
@@ -228,7 +239,12 @@ function on_input(ctx,ev)
     ctx:invalidate()
     return true
 end
-function on_resume(ctx) changed(ctx) end
+function on_resume(ctx)
+    if a.link.qrLogin and a.link.connected and a.link:due(ctx)<=0 then
+        if a.timer then a.timer:cancel() end
+        step(ctx)
+    else changed(ctx) end
+end
 function on_leave(ctx)
     if a.timer then a.timer:cancel() end
     a.link:cancel()

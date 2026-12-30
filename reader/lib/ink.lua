@@ -111,8 +111,6 @@ function I.icon(g,key,x,y,c)
         end
         t[#t+1]=t[1]; t[#t+1]=t[2]
         path(t); g:circle(x,y,5,p)
-    elseif key=="check" then
-        g:circle(x,y,11,p); path({-5,0,-1,4,6,-4})
     elseif key=="next" then path({-3,-6,3,0,-3,6},3)
     elseif key=="back" then path({4,-7,-3,0,4,7},3)
     end
