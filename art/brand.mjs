@@ -8,6 +8,7 @@ const folder = fileURLToPath(new URL('../docs/store/', import.meta.url));
 mkdirSync(folder, { recursive: true });
 
 const orange = '#ff9429';
+const slogan = 'Energy. Anytime. Anywhere.';
 const start = source.indexOf('<g id="cable"');
 const label = source.indexOf('<g id="lettering"');
 if (start < 0 || label <= start) throw new Error('Expected the cable and lettering in energy.svg');
@@ -25,6 +26,7 @@ function exportArt(name, width, height, title, body) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <title>${title}</title>
+  <desc>${slogan}</desc>
   <defs>
     <linearGradient id="blue" x2="1" y2="1">
       <stop stop-color="#0088d4"/>
@@ -41,10 +43,17 @@ ${body}
     execFileSync('inkscape', [path + '.svg', '--export-filename=' + path + '.png']);
 }
 
+function tagline(x, y, size) {
+    const text = slogan.replaceAll('.', `<tspan fill="${orange}">.</tspan>`);
+    return `<text x="${x}" y="${y}" text-anchor="middle" fill="white"
+      font-family="Noto Sans, sans-serif" font-weight="bold" font-size="${size}">${text}</text>`;
+}
+
 exportArt('icon', 512, 512, 'Victronink', `
-  <g fill="${orange}" transform="translate(35.2 168.4) scale(2.4)">
+  <g fill="${orange}" transform="translate(35.2 119) scale(2.4)">
     ${cable}
-  </g>`);
+  </g>
+  ${tagline(256, 375, 31)}`);
 
 exportArt('cover', 1200, 675, 'Victronink — Victron VRM for Xteink readers', `
   <defs>
@@ -65,4 +74,5 @@ exportArt('cover', 1200, 675, 'Victronink — Victron VRM for Xteink readers', `
   <g fill="white" transform="translate(480 246) scale(1.47) translate(-194 0)">
     ${lettering}
   </g>
-  <text x="483" y="422" fill="white" font-family="Noto Sans, sans-serif" font-size="39">Victron VRM for Xteink readers</text>`);
+  <text x="483" y="422" fill="white" font-family="Noto Sans, sans-serif" font-size="39">Victron VRM for Xteink readers</text>
+  ${tagline(800, 540, 42)}`);

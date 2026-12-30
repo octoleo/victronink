@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/store/cover.png"><img src="docs/store/cover.png" width="100%" alt="Victronink — Victron VRM for Xteink readers"></a>
+  <a href="docs/store/cover.png"><img src="docs/store/cover.png" width="100%" alt="Victronink — Victron VRM for Xteink readers. “Energy. Anytime. Anywhere.” — Victron Energy"></a>
 </p>
 
 <p align="center">
@@ -111,7 +111,7 @@ With **Stay signed in** enabled, Victronink can reopen the last saved readings w
 ## Artwork
 
 <p align="center">
-  <a href="docs/store/icon.png"><img src="docs/store/icon.png" width="192" alt="Victronink’s white sine-wave cable and orange plug on blue"></a>
+  <a href="docs/store/icon.png"><img src="docs/store/icon.png" width="256" alt="Victronink’s white cable and orange plug on blue. “Energy. Anytime. Anywhere.” — Victron Energy"></a>
 </p>
 <p align="center">
   <a href="docs/store/icon.svg">Vector icon</a> ·
@@ -122,7 +122,9 @@ With **Stay signed in** enabled, Victronink can reopen the last saved readings w
   <a href="reader/assets/brand_header.png">Sign-in logo</a>
 </p>
 
-The [original cable and lettering](art/energy.svg) supply the shapes for both the colour artwork and the monochrome reader assets. With Node.js 24, Inkscape 1.4 and Noto Sans installed, run `node art/brand.mjs` for the banner and icon. Run `sh art/export.sh` for the reader assets. The [walkthrough guide](review/README.md) covers the screen illustrations.
+“Energy. Anytime. Anywhere.” is [Victron Energy’s slogan](https://www.victronenergy.com/this-is-victron). Victronink is an independent project with its own [cable logo](art/energy.svg).
+
+With Node.js 24, Inkscape 1.4 and Noto Sans installed, run `node art/brand.mjs` for the banner and icon. Run `sh art/export.sh` for the monochrome reader assets. The [walkthrough guide](review/README.md) covers the screen illustrations.
 
 ## Build and test
 
