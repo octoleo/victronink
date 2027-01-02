@@ -35,7 +35,10 @@ function L.open(ctx)
         -- Ignore exponential delays saved by older builds. Only Victron's
         -- explicit retry deadline may delay a poll beyond the next minute.
         l.last=E.id(cache.last)
-        if type(cache.err)=="string" then l.err=cache.err end
+        if type(cache.err)=="string" then
+            -- A previous test build stored this label when a wake ran out of time.
+            l.err=cache.err=="Saved data" and "Refresh incomplete" or cache.err
+        end
         if cache.failedPart=="live" or cache.failedPart=="today" then l.failedPart=cache.failedPart end
     end
     return l

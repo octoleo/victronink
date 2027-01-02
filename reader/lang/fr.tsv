@@ -11,8 +11,7 @@ Just now	À l’instant
 {minutes} min ago	Il y a {minutes} min
 Time unknown	Heure inconnue
 As of	Relevé à
-Delayed data	Données en retard
-Saved data	Données locales
+Refresh incomplete	Actualisation incomplète
 Latest report	Dernier relevé
 1 min refresh	Toutes les minutes
 Total PV power	Puissance PV totale
@@ -151,4 +150,3 @@ Fault	Défaut
 Starting	Démarrage
 Unknown	Inconnu
 Equalizing	Égalisation
-Wi-Fi connected	Wi-Fi connecté

@@ -11,8 +11,7 @@ Just now	刚刚
 {minutes} min ago	{minutes} 分钟前
 Time unknown	时间未知
 As of	数据时间
-Delayed data	数据延迟
-Saved data	已存数据
+Refresh incomplete	刷新未完成
 Latest report	最新数据
 1 min refresh	每分钟刷新
 Total PV power	光伏总功率
@@ -151,4 +150,3 @@ Fault	故障
 Starting	启动中
 Unknown	未知
 Equalizing	均衡充电
-Wi-Fi connected	Wi-Fi 已连接

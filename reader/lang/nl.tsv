@@ -11,8 +11,7 @@ Just now	Zojuist
 {minutes} min ago	{minutes} min geleden
 Time unknown	Tijd onbekend
 As of	Om
-Delayed data	Vertraagde data
-Saved data	Opgeslagen
+Refresh incomplete	Verversen onvolledig
 Latest report	Meting
 1 min refresh	Elke minuut
 Total PV power	PV-vermogen
@@ -151,4 +150,3 @@ Fault	Storing
 Starting	Opstarten
 Unknown	Onbekend
 Equalizing	Egalisatielading
-Wi-Fi connected	Wifi verbonden

@@ -11,8 +11,7 @@ Just now	たった今
 {minutes} min ago	{minutes}分前
 Time unknown	時刻不明
 As of	更新
-Delayed data	データ遅延
-Saved data	保存データ
+Refresh incomplete	更新が未完了です
 Latest report	最新データ
 1 min refresh	毎分更新
 Total PV power	太陽光発電合計
@@ -151,4 +150,3 @@ Fault	異常
 Starting	起動中
 Unknown	不明
 Equalizing	均等充電
-Wi-Fi connected	Wi-Fi 接続済み

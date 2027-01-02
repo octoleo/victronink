@@ -325,20 +325,48 @@ reset(); list()
 link.pending,link.busy=nil,false
 respond(200,doc(rpc(1,{protocolVersion="2025-11-25"})))
 assert(not reply and not job)
+-- On first connection, a missing live response must not discard valid totals.
+reset()
+refresh()
+initialize()
+respond(0,"",{},{ok=false,err="timeout"})
+assert(sent.params.name=="get_energy_stats")
+success(daily)
+assert(reply.failedPart=="live" and reply.data.today.solar_kwh==15.5)
+assert(E.valid(reply.data,site.id) and not E.valid(reply.data,99))
+assert(not next(reply.data.metrics) and not reply.data.source.timestamp)
+assert(not E.valid(E.snapshot("grant",site),site.id))
+assert(not E.valid(copy(reply.data,{today={fetched=sec,expires_epoch=sec+60}}),site.id))
+
+-- A slow handshake used to leave no time for Today after 19 s. Use the
+-- remaining wake budget without borrowing time from the next minute.
 reset()
 ctx.lock={net=true}
 refresh()
+ms=11000
 initialize()
-ms=18500
+assert(job.req.timeout_ms==11000)
+ms=19000
+success(live)
+assert(sent.params.name=="get_energy_stats" and job.req.timeout_ms==7000)
+success(daily)
+assert(not reply.err and reply.data.today.fetched==sec)
+reset()
+link.wakeStarted=0
+ms=6500 -- time spent renewing the grant before MCP
+refresh()
+initialize()
+assert(job.req.timeout_ms==15500)
+ms=25500
 success(live)
 assert(not job and reply.data and not next(reply.data.today))
-assert(reply.err=="Saved data" and reply.failedPart=="today")
+assert(reply.err=="Refresh incomplete" and reply.failedPart=="today")
 reset()
 refresh(cached)
 initialize()
-ms=18500
+ms=25500
 success(live)
-assert(not job and reply.data.today==cached.today and reply.err=="Saved data")
+assert(not job and reply.data.today==cached.today and reply.err=="Refresh incomplete")
 ctx.lock=nil
 reset(); list()
 respond(400,doc({jsonrpc="2.0",id=1,error={code=-32022}}))

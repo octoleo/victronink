@@ -11,8 +11,7 @@ Just now	Gerade eben
 {minutes} min ago	vor {minutes} Min.
 Time unknown	Zeit unbekannt
 As of	Stand
-Delayed data	Daten verzögert
-Saved data	Gespeichert
+Refresh incomplete	Abruf unvollständig
 Latest report	Letzter Bericht
 1 min refresh	Jede Minute
 Total PV power	PV-Leistung
@@ -151,4 +150,3 @@ Fault	Störung
 Starting	Startvorgang
 Unknown	Unbekannt
 Equalizing	Ausgleichsladung
-Wi-Fi connected	WLAN verbunden

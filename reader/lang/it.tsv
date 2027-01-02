@@ -11,8 +11,7 @@ Just now	Ora
 {minutes} min ago	{minutes} min fa
 Time unknown	Ora sconosciuta
 As of	Dati delle
-Delayed data	Dati in ritardo
-Saved data	Dati salvati
+Refresh incomplete	Aggiornamento incompleto
 Latest report	Ultima lettura
 1 min refresh	Ogni minuto
 Total PV power	Potenza FV totale
@@ -151,4 +150,3 @@ Fault	Guasto
 Starting	Avvio
 Unknown	Sconosciuto
 Equalizing	Equalizzazione
-Wi-Fi connected	Wi-Fi connesso

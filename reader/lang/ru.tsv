@@ -11,8 +11,7 @@ Just now	Только что
 {minutes} min ago	{minutes} мин назад
 Time unknown	Время неизвестно
 As of	На
-Delayed data	Задержка данных
-Saved data	Сохранено
+Refresh incomplete	Обновление неполное
 Latest report	Данные
 1 min refresh	Каждую минуту
 Total PV power	Мощность панелей
@@ -151,4 +150,3 @@ Fault	Сбой
 Starting	Запуск
 Unknown	Неизвестно
 Equalizing	Выравнивание
-Wi-Fi connected	Wi-Fi подключён

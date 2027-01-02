@@ -7,7 +7,6 @@ local function read(ctx)
     end
     a.d=a.link.snapshot
     P.bind(ctx,a.p,a.link)
-    a.err=a.link.err
 end
 local function home() return a.d and "board" or "connect" end
 -- Preserve the selected card by ID when a refresh changes the layout.
@@ -41,7 +40,6 @@ local transport={
 local function radioChanged(ctx)
     local online=ctx.device:radios().wifi_connected
     local switched=a.wifi~=nil and a.wifi~=online
-    if switched and online then a.joinedAt=ctx.clock:millis() end
     a.wifi=online
     return switched
 end
@@ -54,7 +52,7 @@ local function step(ctx,opening)
     -- A request wakes saved Wi-Fi. Even a recent snapshot may come from a
     -- sleep wake that ran out of time before getting the daily readings.
     local recover=switched or a.retry or
-        (opening and (not a.wifi or transport[a.link.err] or a.link.err=="Saved data"))
+        (opening and (not a.wifi or transport[a.link.err] or a.link.err=="Refresh incomplete"))
     a.retry=nil
     if a.link.connected and not a.link.busy and (recover or a.link:due(ctx)<=0) then
         if a.note=="VRM refreshed" then a.note=nil end

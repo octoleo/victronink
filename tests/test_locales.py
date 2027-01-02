@@ -33,7 +33,7 @@ class CatalogTests(unittest.TestCase):
                 messages = dict(rows)
                 self.assertEqual([key for key, _ in rows], list(base))
                 if locale != "en":
-                    for key in ("Show QR code", "Change installation", "Settings", "Saved data", "Sign out"):
+                    for key in ("Show QR code", "Change installation", "Settings", "Refresh incomplete", "Sign out"):
                         self.assertNotEqual(messages[key], base[key], key)
                 for key, value in rows:
                     self.assertTrue(value and value.strip() == value, key)
@@ -131,8 +131,9 @@ class LocaleFlows(OAuthBase):
                     self.details_and_settings()
                     self.start(locale=locale, touch=touch, lock=True, net=False, epoch=self.epoch + 90)
                     self.translated(*CARDS, "TODAY", "Charging")
-                    self.expects(CABIN["name"], "42.6 kWh", self.messages["Saved data"],
-                                 self.messages["{minutes} min ago"].format(minutes=1))
+                    self.expects(CABIN["name"], "42.6 kWh", self.messages["Totals"] + " · 12:35",
+                                 self.messages["Ext. control"] + " · " + self.messages["Charging"])
+                    self.assertNotIn(self.messages["Reader offline"], self.labels)
                     for key in ("Details", "Settings"):
                         self.assertNotIn(self.messages[key], self.labels)
                     self.assertIsNone(self.g.job)

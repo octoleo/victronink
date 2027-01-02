@@ -117,6 +117,16 @@ local function overview(ctx,data,metrics)
     end
 end
 
+-- Both tools are tied to the selected installation. A first response may
+-- contain only daily totals, with no measured live values or live timestamp.
+function E.snapshot(user,site)
+    return {
+        binding_revision=user.."/"..site.id,
+        site={id=site.id,name=label(site.name) or ("VRM "..site.id)},
+        source={kind="victron_mcp"},metrics={},states={},today={}
+    }
+end
+
 function E.live(ctx,data,user,site)
     if data.id_site~=site.id or data.data_time==nil then return end
     local stampUtc=utc(data.data_time)
@@ -134,12 +144,11 @@ function E.live(ctx,data,user,site)
     overview(ctx,data,metrics)
     if not next(metrics) then return end
     for _,name in ipairs(states) do state[name]=label(data[name]) end
-    return {
-        binding_revision=user.."/"..site.id,
-        site={id=site.id,name=label(site.name) or ("VRM "..site.id)},
-        source={kind="victron_mcp",timestamp=stampUtc,latest_value_at=stampUtc and iso(stampUtc)},
-        metrics=metrics,states=state,today={}
-    }
+    local snapshot=E.snapshot(user,site)
+    snapshot.source.timestamp=stampUtc
+    snapshot.source.latest_value_at=stampUtc and iso(stampUtc)
+    snapshot.metrics,snapshot.states=metrics,state
+    return snapshot
 end
 
 local function zone(ctx,point,seconds,tz)
@@ -175,19 +184,23 @@ end
 function E.valid(s,id)
     if type(s)~="table" or type(s.site)~="table" or s.site.id~=id or not E.id(id)
         or not label(s.site.name) or type(s.source)~="table" or s.source.kind~="victron_mcp"
-        or type(s.states)~="table" or type(s.metrics)~="table" or not next(s.metrics)
+        or type(s.states)~="table" or type(s.metrics)~="table"
         or type(s.today)~="table" then return false end
     if s.source.timestamp~=nil and not E.id(s.source.timestamp) then return false end
     for _,v in pairs(s.metrics) do
         if type(v)~="table" or not number(v.value) then return false end
     end
+    local hasReadings=next(s.metrics)~=nil
     if next(s.today) then
         if not E.id(s.today.fetched) or not E.id(s.today.expires_epoch) then return false end
         for key in pairs(totals) do
-            if s.today[key]~=nil and not number(s.today[key]) then return false end
+            if s.today[key]~=nil then
+                if not number(s.today[key]) or s.today[key]<0 then return false end
+                hasReadings=true
+            end
         end
     end
-    return true
+    return hasReadings
 end
 
 function E.age(s,now)

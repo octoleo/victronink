@@ -205,8 +205,15 @@ local busy=draw("refreshing",live,nil,false,61)
 assert(busy.countdown=="00:58" and busy.status=="Discharging" and busy.labels["Totals · 14:29"])
 offline=true
 local stale=draw("offline",live,nil,false,5,"Reader offline")
-assert(stale.disconnected and stale.countdown=="00:58" and stale.labels["Connecting..."])
-assert(stale.labels["Saved data · 14:29"])
+assert(stale.disconnected and stale.countdown=="00:58" and stale.status=="Discharging")
+assert(stale.labels["Totals · 14:29"] and not stale.labels["Connecting..."])
+for _,locked in ipairs({true,false}) do
+    for _,issue in ipairs({"Reader offline","Request timed out","Network unavailable","Refresh incomplete"}) do
+        local f=draw("status-"..issue..tostring(locked),demo,nil,locked,86400,issue)
+        assert(f.status=="ESS · Charging" and f.labels["Totals · 14:32"] and not f.labels[issue])
+        assert(f.disconnected)
+    end
+end
 countdown.busy=false
 offline=false
 local sleep=draw("sleep",live,nil,true,61)
@@ -215,8 +222,8 @@ assert(not sleep.labels["Unlock to view details"] and sleep.totalsBottom==788)
 local noTotals={source=demo.source,site=demo.site,states=demo.states,metrics=demo.metrics,today={}}
 local warning=draw("offline-no-totals",noTotals,nil,false,125,"Reader offline")
 local staleSleep=draw("long-warning",noTotals,nil,true,86400,"VRM response too large")
-assert(staleSleep.labels["VRM response too large"] and staleSleep.labels["As of 14:32"])
-assert(not warning.labels.TODAY and warning.labels["Reader offline · 2 min ago"])
+assert(staleSleep.status=="ESS · Charging" and staleSleep.labels["As of 14:32"])
+assert(not warning.labels.TODAY and warning.status=="ESS · Charging")
 -- Simulate wide glyphs when Classic falls back to its smallest system font.
 wide=true
 ink.init(ctx)
