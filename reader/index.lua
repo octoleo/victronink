@@ -85,7 +85,7 @@ local function edit(ctx,key,name)
         if not s then return end
         s=s:match("^%s*(.-)%s*$")
         if key~="alias" then
-            s=tonumber(s)
+            s=tonumber((s:gsub(",", ".")))
             if not s or not ((s>=0.1 and s<=9999) or (key=="solar" and s==0)) then
                 a.note="Enter 0.1 to 9999 kW"; c:invalidate(); return
             end

@@ -8,7 +8,7 @@ Discharging	Discharging
 Idle	Idle
 Status unavailable	Status unavailable
 Just now	Just now
-min ago	min ago
+{minutes} min ago	{minutes} min ago
 Time unknown	Time unknown
 As of	As of
 Delayed data	Delayed data
@@ -137,3 +137,17 @@ Sign out	Sign out
 Sign out on this reader?	Sign out on this reader?
 Refresh VRM	Refresh VRM
 VRM refreshed	VRM refreshed
+Inverting	Inverting
+Ext. control	Ext. control
+External control	External control
+Pass-through	Pass-through
+Bulk	Bulk
+Absorption	Absorption
+Float	Float
+Storage	Storage
+Sustain	Sustain
+Low power	Low power
+Fault	Fault
+Starting	Starting
+Unknown	Unknown
+Equalizing	Equalizing

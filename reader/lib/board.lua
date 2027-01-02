@@ -22,9 +22,17 @@ B.power=power
 function B.site(d,p)
     return str(p.alias) or str(d.site.name) or "Victron VRM"
 end
-local function charger(d)
-    local s=str(d.states.battery_state)
-    if s then return s:sub(1,1):upper()..s:sub(2) end
+-- VRM may send the same state in different cases. Preserve unknown names and acronyms.
+local states={}
+for _,key in ipairs({"Charging","Discharging","Idle","Inverting","Ext. control","External control",
+    "Pass-through","Bulk","Absorption","Float","Storage","Sustain","Low power","Fault","Starting",
+    "Unknown","Equalizing","On","Off"}) do
+    states[key:lower()]=key
+end
+function B.state(T,value)
+    if not str(value) then return nil end
+    local key=states[value:lower()]
+    return key and T(key) or value
 end
 local function readerTime(timestamp,clock)
     local minutes=(timestamp//60+(clock.offset_minutes or 0))%1440
@@ -42,12 +50,12 @@ local function header(ctx,g,a,T,remaining,asleep,t,warning)
     if t.valid then text(g,460,70,83,fmt("%02d:%02d",t.hour,t.minute),21,false,"right") end
     line(g,13,87,467,87); line(g,13,121,467,121)
     g:circle(30,104,7,{fill=true})
-    local status=str(d.states.system_state)
-    local bs=charger(d)
+    local status=B.state(T,d.states.system_state)
+    local bs=B.state(T,d.states.battery_state)
     if bs then
-        status=status and status:lower()~=bs:lower() and status.." · "..T(bs) or T(bs)
+        status=status and status:lower()~=bs:lower() and status.." · "..bs or bs
     end
-    status=status or str(d.states.inverter_charger_state)
+    status=status or B.state(T,d.states.inverter_charger_state)
     if not status and not asleep and d.source.timestamp and a.age then
         status=T("As of").." "..readerTime(d.source.timestamp,t)
     end
@@ -63,7 +71,7 @@ local function header(ctx,g,a,T,remaining,asleep,t,warning)
         text(g,459,104,96,fmt("%02d:%02d",seconds//60,seconds%60),21,true,"right")
     end
 end
-function B.stamp(ctx,a)
+function B.stamp(ctx,a,width)
     local d=a.d
     local T=function(k) return ctx.i18n:t(k) end
     local age=a.age
@@ -72,9 +80,16 @@ function B.stamp(ctx,a)
         local clock=ctx.clock:now()
         if clock.valid and clock.epoch_sec then age=math.max(age or 0,clock.epoch_sec-d.today.fetched) end
     end
-    local label=age and (age<60 and T("Just now") or fmt("%d ",age//60)..T("min ago")) or T("Time unknown")
+    local label=age and (age<60 and T("Just now") or ctx.i18n:t("{minutes} min ago",{minutes=age//60})) or T("Time unknown")
     local state=(a.err and T(a.err)) or (age and age>=180 and T("Delayed data")) or (a.cached and T("Saved data"))
-    if state then return state.." · "..label end
+    if state then
+        local full=state.." · "..label
+        if width then
+            local _,measured=ink.font(full,15,width,true)
+            if measured>width then return state end
+        end
+        return full
+    end
     return T("Latest report").." · "..label.." · "..T("1 min refresh")
 end
 local channels={
@@ -220,7 +235,7 @@ local function add(parts,v,pattern,suffix)
 end
 local function battery(g,b,d,V,T)
     local soc,p=V("battery_soc_percent"),V("battery_power_w")
-    local state=charger(d)
+    local state=B.state(T,d.states.battery_state)
     local parts={}
     add(parts,V("battery_voltage_v"),"%.1f"," V")
     add(parts,V("battery_current_a"),"%+.1f"," A")
@@ -243,7 +258,7 @@ local function battery(g,b,d,V,T)
     end
     local c=(other or x)+w//2
     if p then text(g,c,watts,w,power(p,true),px,true) end
-    if state then text(g,c,status,w,T(state),large and 21 or 17) end
+    if state then text(g,c,status,w,state,large and 21 or 17) end
     if #parts>0 then text(g,c,info,w,table.concat(parts," · "),large and 21 or 17) end
 end
 local function grid(g,b,a,V,T)
@@ -274,6 +289,7 @@ local function grid(g,b,a,V,T)
     text(g,x+w//2,info,w,s,17)
 end
 
+local warningWidth=292 -- leave room for the longest Today heading
 local function today(g,d,T,warning,asleep,clock,layout)
     local items,y,h=layout.totals,layout.top,layout.height
     if #items==0 then return end
@@ -281,7 +297,7 @@ local function today(g,d,T,warning,asleep,clock,layout)
     line(g,13,y-34,467,y-34)
     text(g,18,y-15,150,T("TODAY"),23,true,"left")
     if warning then
-        text(g,462,y-15,318,warning,15,true,"right")
+        text(g,462,y-15,warningWidth,warning,15,true,"right")
     elseif clock.valid and t.fetched then
         text(g,462,y-15,265,T("Totals").." · "..readerTime(t.fetched,clock),15,false,"right")
     end
@@ -316,7 +332,9 @@ function B.draw(ctx,g,a,locked)
     local focus=not locked and a.focus
     local remaining,warning
     if not locked then remaining=a.link:due(ctx) end
-    if a.err or a.cached or (a.age and a.age>=180) then warning=B.stamp(ctx,a)
+    if a.err or a.cached or (a.age and a.age>=180) then
+        local width=#layout.totals==0 and (locked and 265 or 308) or warningWidth
+        warning=B.stamp(ctx,a,width)
     elseif not a.age and not locked then warning=T("Time unknown") end
     g:clear()
     header(ctx,g,a,T,remaining,locked,clock,#layout.totals==0 and warning)

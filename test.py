@@ -24,7 +24,9 @@ if __name__ == "__main__":
     run([executable, "tests/oauth_flow.py", "-v"], check=True)
     check_lua("tests/test_mcp.lua")
     check_lua("tests/board_test.lua")
-    if not args.reader:
+    if args.reader:
+        run([executable, "tests/test_locales.py", "-v"], check=True)
+    else:
         run([executable, "tests/worker_flow.py", "-v"], check=True)
         run(["npm", "test"], cwd=root / "worker", check=True)
         run([executable, "-m", "unittest", "discover", "-s", "tests", "-v"], check=True)

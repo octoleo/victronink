@@ -5,6 +5,7 @@
 <p align="center">
   <a href="#getting-started">Get started</a> ·
   <a href="#devices-and-languages">Devices and languages</a> ·
+  <a href="PRIVACY.md">Privacy policy</a> ·
   <a href="#artwork">Artwork</a> ·
   <a href="#build-and-test">Build and test</a>
 </p>
@@ -21,7 +22,9 @@ The dashboard adapts to the measurements your installation reports. The examples
 
 Victronink supports **X4 Pro** and **X4 Classic** running Gancao (Licorice) firmware with XTApp API 2.42. Tap a card on the Pro. On the Classic, use the direction keys to move between cards, **OK** to open one and **Back** to return.
 
-The interface follows the reader’s language. English and 简体中文 (Simplified Chinese) are included.
+Victronink 1.0.0 follows the reader’s system language. It includes **11 languages** — English, 简体中文, 繁體中文, Deutsch, Español, Français, Italiano, 日本語, Nederlands, Русский and Svenska. The languages available in the reader’s menu depend on its firmware. Other languages fall back to English.
+
+The pairing page uses your phone browser’s preferred language from the same list. Victron controls its own sign-in page. Installation names stay as entered in VRM.
 
 ## Getting started
 
@@ -96,6 +99,8 @@ Every minute the reader asks [Victron MCP](https://mcp.victronenergy.com/mcp) fo
 With **Stay signed in** enabled, Victronink can reopen the last saved readings while it reconnects. If Wi-Fi drops, the dashboard shows the age of the data and keeps counting down. It retries every minute unless Victron requests a longer wait. Updates resume automatically when the connection returns.
 
 ## Privacy and sign-out
+
+Read the [privacy policy](PRIVACY.md) for what the phone, pairing service and reader handle, how long data stays available and how to remove access.
 
 - The [pairing service](https://victronink.octoleo.org/health) matches your phone to your reader. The reader creates a private polling secret and a PKCE verifier. After approval, the reader has up to 60 seconds to collect the single-use code. The Worker deletes the active record on collection.
 - The reader exchanges that code directly with Victron, renews its own access and requests readings with the `vrm:read` scope. The Worker handles sign-in only. A paired reader can keep refreshing during a Worker outage. Victronink cannot change equipment settings.

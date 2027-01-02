@@ -31,10 +31,14 @@ class ReaderHost(unittest.TestCase):
         g.touch, g.lock, g.network = touch, lock, net
         g.epoch = self.epoch if epoch is None else epoch
         g.answer = self.answer
-        language = self.directory / "lang" / f"{locale}.tsv"
-        g.translations = vm.table_from(dict(
-            line.split("\t") for line in language.read_text(encoding="utf-8").splitlines() if line
-        ))
+        g.locale = locale
+        messages = {}
+        codes = ["en", "zh", "zh-TW"] if locale == "zh-TW" else ["en", locale]
+        for code in dict.fromkeys(codes):
+            language = self.directory / "lang" / f"{code}.tsv"
+            if language.is_file():
+                messages.update(line.split("\t") for line in language.read_text(encoding="utf-8").splitlines() if line)
+        g.translations = vm.table_from(messages)
         g.read = self.files.get
         g.write = self.files.__setitem__
         g.remove = lambda k: self.files.pop(k, None)

@@ -30,3 +30,11 @@ Omit `--chromium` to use Playwright's installed Chromium. The browser check exer
 ## README illustrations
 
 With the review requirements, Inter Regular and Inkscape 1.4 installed, run `python3 review/export_screens.py` from the repository root. It renders the Lua fixtures at 480 × 800 into `art/dashboard.png` and `docs/screens/`. The sign-in example stops before a QR code is requested. The script uses sample readings and needs no network connection.
+
+## Store draft
+
+Run `python3 review/export_screens.py --store` with the same dependencies to render the five 1440 × 2400 screenshots into `dist/store/`. Upload them in numeric order, three X4 Pro screens followed by two X4 Classic screens. They use the offline examples, including the Classic focus outline. Never upload a personal installation, account, QR code or approval screen.
+
+The [listing fields](../docs/store/listing.json) are a manual-release draft. Studio offers English and Simplified Chinese as listing language tags. The installed interface follows the reader language and includes all 11 catalogs. The [privacy policy](../PRIVACY.md) must be available on the default branch before submitting.
+
+For each release, update the version in the [reader manifest](../reader/manifest.json) and [client identifier](../reader/lib/client.lua) together. The tests compare the manifest against actual outgoing requests. Preserve the existing Studio project's app ID when syncing an update. A different app ID can change the storage binding. Verify the preview manifest and the saved cloud package separately before release.

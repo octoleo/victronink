@@ -21,7 +21,7 @@ local ctx = {
     end},
     device={radios=function() return {wifi_connected=not offline} end},
     clock={now=function() return {valid=true,hour=14,minute=32,epoch_sec=demo.source.timestamp,offset_minutes=120} end},
-    i18n={t=function(_,k) return k end,locale="en"},fonts={},input={pointer=true}
+    i18n={t=function(_,k,params) return (k:gsub("{(%w+)}",params or {})) end,locale="en"},fonts={},input={pointer=true}
 }
 function ctx.fonts:size(px,sample)
     integer(px,8,96)
@@ -212,6 +212,8 @@ assert(sleep.labels["Time unknown"] and not sleep.labels["00:58"])
 assert(not sleep.labels["Unlock to view details"] and sleep.totalsBottom==788)
 local noTotals={source=demo.source,site=demo.site,states=demo.states,metrics=demo.metrics,today={}}
 local warning=draw("offline-no-totals",noTotals,nil,false,125,"Reader offline")
+local staleSleep=draw("long-warning",noTotals,nil,true,86400,"VRM response too large")
+assert(staleSleep.labels["VRM response too large"] and staleSleep.labels["As of 14:32"])
 assert(not warning.labels.TODAY and warning.labels["Reader offline · 2 min ago"])
 -- Simulate wide glyphs when Classic falls back to its smallest system font.
 wide=true

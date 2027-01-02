@@ -3,7 +3,7 @@
 local D=require("lib.deployment")
 local O={}
 local VIC="https://mcp.victronenergy.com"
-local AGENT="Victronink/0.3.1 (+https://github.com/octoleo/victronink)"
+local AGENT=require("lib.client").agent
 local INVALID="Invalid login response"
 local function ascii(s,max)
     return type(s)=="string" and #s>=1 and #s<=max and not s:find("[^!-~]")

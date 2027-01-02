@@ -1,0 +1,153 @@
+SOLAR	太陽能
+BATTERY	電池
+GRID	電網
+CONSUMPTION	用電
+TODAY	今日
+Charging	充電中
+Discharging	放電中
+Idle	待機中
+Status unavailable	無法取得狀態
+Just now	剛剛
+{minutes} min ago	{minutes} 分鐘前
+Time unknown	時間不明
+As of	截至
+Delayed data	資料延遲
+Saved data	已儲存的資料
+Latest report	最新資料
+1 min refresh	每分鐘更新
+Total PV power	太陽能總功率
+Unavailable	無資料
+EXPORTING	回送電網
+IMPORTING	電網供電
+BALANCED	平衡
+Export	送電
+Import	取電
+Essential	必要負載
+Non-Essential	非必要負載
+Ess.	必要
+Non-E.	非必要
+Totals	合計
+Solar	太陽能
+Consumed	用電量
+From grid	電網取電量
+To grid	電網送電量
+Details	詳細資料
+Settings	設定
+Use as sleep screen	設為休眠畫面
+Keep dashboard awake	儀表板不休眠
+Display name	顯示名稱
+Solar capacity	太陽能裝置容量
+Grid scale	電網功率刻度
+AC load scale	交流負載刻度
+Change installation	切換站點
+Choose	選擇
+Connect VRM	連線至 VRM
+On	開啟
+Off	關閉
+Unset	未設定
+Automatic	自動
+Open	開啟
+Review	確認
+Connecting...	連線中…
+Wi-Fi wakes use extra battery.	定時喚醒 Wi-Fi 會增加耗電量。
+Books use their own static sleep cover.	閱讀時，休眠畫面會顯示靜態書封。
+Back	返回
+Battery	電池
+Grid	電網
+AC loads	交流負載
+System	系統
+Inverter	逆變器
+DC solar	直流太陽能
+AC solar	交流太陽能
+Today	今日
+State of charge	電池電量
+State	狀態
+Power	功率
+Voltage	電壓
+Current	電流
+Frequency	頻率
+Generator	發電機
+DC system	直流系統
+Positive imports, negative exports	正值為取電，負值為送電
+Dashboard	儀表板
+Summary	總覽
+Choose installation	選擇站點
+Installation	站點
+VRM ID	VRM 站點 ID
+Previous	上一頁
+Next	下一頁
+No installations found	找不到站點
+Try again	再試一次
+Cancel	取消
+Read-only Victron dashboard	Victron 唯讀儀表板
+Unlock to connect	請解除鎖定以連線
+Waiting for readings	等候讀數中
+Enter 0.1 to 9999 kW	請輸入 0.1 至 9999 kW
+Check reader storage	請檢查閱讀器的儲存空間
+Solar capacity (kW)	太陽能裝置容量（kW）
+Grid scale (kW)	電網功率刻度（kW）
+AC load scale (kW)	交流負載刻度（kW）
+Reader offline	閱讀器離線
+Request timed out	要求逾時
+Set the reader clock	請設定閱讀器時間
+Network unavailable	無法使用網路
+Network busy	網路忙碌中
+Cannot save readings	無法儲存讀數
+Connect your installation	連線至您的站點
+Invalid VRM response	VRM 回應無效
+VRM response too large	VRM 回應過大
+VRM access denied	VRM 拒絕存取
+Cannot reach VRM	無法連線至 VRM
+Token rejected by VRM	VRM 拒絕權杖
+VRM busy	VRM 忙碌中
+VRM unavailable	VRM 暫時無法使用
+Stay signed in	保持登入
+Setup instructions	設定說明
+The app owner sets this up once.	應用程式擁有者只需設定一次。
+This build needs a registered callback.	此版本需要已註冊的回呼網址。
+Have your phone ready.	請準備好手機。
+Stay signed in on this reader	在此閱讀器上保持登入
+Sign out when you leave	離開應用程式時登出
+Show QR code	顯示 QR 碼
+New code	取得新 QR 碼
+Scan with your phone	用手機掃描
+Scan the QR code with your phone	用手機掃描 QR 碼
+Check this code on your phone.	請核對手機上的驗證碼。
+Sign in to Victron and approve access.	登入 Victron 並授權存取。
+Sign in to Victron	登入 Victron
+Approve read-only access	允許唯讀存取
+Minutes left	剩餘分鐘數
+Creating QR code...	正在產生 QR 碼…
+Finishing sign-in...	即將完成登入…
+Access declined	存取遭拒
+Pairing setup pending	尚未設定配對服務
+Invalid login response	登入回應無效
+Sign in again	請重新登入
+Victron login failed	登入 Victron 失敗
+Unexpected access permissions	授權範圍不符
+Cannot start login	無法開始登入
+QR code expired	QR 碼已過期
+Cannot create QR code	無法產生 QR 碼
+Retrying connection	正在重新連線
+Check access in VRM	請檢查 VRM 存取權限
+Renewing login	正在更新登入狀態
+Removes your login and saved readings.	將移除登入資訊及已儲存的讀數。
+Also requests revocation from Victron.	同時會要求 Victron 撤銷授權。
+Sign out	登出
+Sign out on this reader?	要在此閱讀器上登出嗎？
+Refresh VRM	重新整理 VRM
+VRM refreshed	已更新 VRM
+Inverting	逆變中
+Ext. control	外部控制
+External control	外部控制
+Pass-through	旁路供電
+Bulk	定電流充電
+Absorption	吸收充電
+Float	浮充
+Storage	儲存模式
+Sustain	維持模式
+Low power	低耗電
+Fault	故障
+Starting	啟動中
+Unknown	未知
+Equalizing	均衡充電

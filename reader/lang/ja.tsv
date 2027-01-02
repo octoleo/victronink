@@ -1,0 +1,153 @@
+SOLAR	太陽光
+BATTERY	蓄電池
+GRID	系統
+CONSUMPTION	消費電力
+TODAY	本日
+Charging	充電中
+Discharging	放電中
+Idle	待機中
+Status unavailable	状態不明
+Just now	たった今
+{minutes} min ago	{minutes}分前
+Time unknown	時刻不明
+As of	更新
+Delayed data	データ遅延
+Saved data	保存データ
+Latest report	最新データ
+1 min refresh	毎分更新
+Total PV power	太陽光発電合計
+Unavailable	データなし
+EXPORTING	送電中
+IMPORTING	受電中
+BALANCED	均衡
+Export	送電
+Import	受電
+Essential	重要負荷
+Non-Essential	一般負荷
+Ess.	重要
+Non-E.	一般
+Totals	合計
+Solar	太陽光発電
+Consumed	消費量
+From grid	系統から
+To grid	系統へ
+Details	詳細
+Settings	設定
+Use as sleep screen	スリープ画面に設定
+Keep dashboard awake	表示中はスリープしない
+Display name	表示名
+Solar capacity	太陽光定格出力
+Grid scale	系統電力の目盛り
+AC load scale	交流負荷の目盛り
+Change installation	設備を切り替え
+Choose	選択
+Connect VRM	VRM に接続
+On	オン
+Off	オフ
+Unset	未設定
+Automatic	自動
+Open	開く
+Review	確認
+Connecting...	接続中…
+Wi-Fi wakes use extra battery.	Wi-Fi の定期接続は電池を消耗します。
+Books use their own static sleep cover.	読書中のスリープ画面は本の表紙です。
+Back	戻る
+Battery	蓄電池
+Grid	系統
+AC loads	交流負荷
+System	システム
+Inverter	インバーター
+DC solar	直流発電
+AC solar	交流発電
+Today	本日
+State of charge	充電率
+State	状態
+Power	電力
+Voltage	電圧
+Current	電流
+Frequency	周波数
+Generator	発電機
+DC system	直流系統
+Positive imports, negative exports	正は受電、負は送電
+Dashboard	ダッシュボード
+Summary	概要
+Choose installation	設備を選択
+Installation	設備
+VRM ID	VRM ID
+Previous	前へ
+Next	次へ
+No installations found	設備が見つかりません
+Try again	再試行
+Cancel	キャンセル
+Read-only Victron dashboard	Victron ダッシュボード（閲覧専用）
+Unlock to connect	ロックを解除して接続
+Waiting for readings	データ待機中
+Enter 0.1 to 9999 kW	0.1～9999 kW を入力
+Check reader storage	端末の保存領域を確認してください
+Solar capacity (kW)	太陽光定格出力（kW）
+Grid scale (kW)	系統電力の目盛り（kW）
+AC load scale (kW)	交流負荷の目盛り（kW）
+Reader offline	端末オフライン
+Request timed out	タイムアウト
+Set the reader clock	端末の時刻を設定してください
+Network unavailable	ネットワーク接続なし
+Network busy	回線混雑
+Cannot save readings	データ保存失敗
+Connect your installation	設備に接続
+Invalid VRM response	VRM 応答異常
+VRM response too large	VRM 応答過大
+VRM access denied	VRM アクセス拒否
+Cannot reach VRM	VRM 接続失敗
+Token rejected by VRM	VRM トークン拒否
+VRM busy	VRM 混雑中
+VRM unavailable	VRM 利用不可
+Stay signed in	ログインを維持
+Setup instructions	設定手順
+The app owner sets this up once.	アプリ管理者が一度だけ設定します。
+This build needs a registered callback.	コールバック URL の登録が必要です。
+Have your phone ready.	スマホをご用意ください。
+Stay signed in on this reader	この端末でログインを維持
+Sign out when you leave	アプリ終了時にログアウト
+Show QR code	QR コードを表示
+New code	新しいコード
+Scan with your phone	スマホでスキャン
+Scan the QR code with your phone	スマホで QR コードをスキャン
+Check this code on your phone.	スマホのコードと照合してください。
+Sign in to Victron and approve access.	Victron にログインして許可してください。
+Sign in to Victron	Victron にログイン
+Approve read-only access	読み取り専用アクセスを許可
+Minutes left	残り時間（分）
+Creating QR code...	QR コードを作成中…
+Finishing sign-in...	ログイン処理中…
+Access declined	アクセス拒否
+Pairing setup pending	ペアリング設定待ち
+Invalid login response	ログイン応答異常
+Sign in again	再ログインしてください
+Victron login failed	Victron ログイン失敗
+Unexpected access permissions	アクセス権限が一致しません
+Cannot start login	ログインを開始できません
+QR code expired	QR コードの期限切れ
+Cannot create QR code	QR コードを作成できません
+Retrying connection	再接続中
+Check access in VRM	VRM の権限をご確認ください
+Renewing login	認証更新中
+Removes your login and saved readings.	ログイン情報と保存データを削除します。
+Also requests revocation from Victron.	Victron にアクセス権の取り消しも依頼します。
+Sign out	ログアウト
+Sign out on this reader?	この端末でログアウトしますか？
+Refresh VRM	VRM を更新
+VRM refreshed	VRM 更新済み
+Inverting	インバーター動作中
+Ext. control	外部制御
+External control	外部制御
+Pass-through	バイパス給電
+Bulk	バルク充電
+Absorption	吸収充電
+Float	フロート充電
+Storage	保管モード
+Sustain	維持モード
+Low power	低電力
+Fault	異常
+Starting	起動中
+Unknown	不明
+Equalizing	均等充電

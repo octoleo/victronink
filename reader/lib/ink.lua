@@ -70,7 +70,10 @@ function I.button(g,x,y,w,h,label,focus,gear)
     I.rect(g,x,y,w,h,8,focus and 4 or 2,focus)
     local col=focus and 0 or 15
     local mid=x+w//2
-    if gear then I.icon(g,"gear",mid-53,y+h//2,col) end
+    if gear then
+        local _,tw=I.font(label,21,w-90,true)
+        I.icon(g,"gear",mid-math.min(tw,w-90)//2-9,y+h//2,col)
+    end
     I.text(g,mid+(gear and 15 or 0),y+h//2,w-(gear and 90 or 22),label,21,true,"center",col)
 end
 function I.icon(g,key,x,y,c)
