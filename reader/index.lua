@@ -7,7 +7,6 @@ local function read(ctx)
     end
     a.d=a.link.snapshot
     P.bind(ctx,a.p,a.link)
-    a.err=a.link.err
 end
 local function home() return a.d and "board" or "connect" end
 -- Preserve the selected card by ID when a refresh changes the layout.
@@ -34,20 +33,37 @@ end
 local function awake(ctx)
     ctx.device:keep_awake(a.p.awake and 150000 or 0)
 end
-local function step(ctx)
+local transport={
+    ["Reader offline"]=true,["Request timed out"]=true,["Cannot reach VRM"]=true,
+    ["Network unavailable"]=true,["Network busy"]=true
+}
+local function radioChanged(ctx)
+    local online=ctx.device:radios().wifi_connected
+    local switched=a.wifi~=nil and a.wifi~=online
+    a.wifi=online
+    return switched
+end
+local function step(ctx,opening)
     a.timer=nil
     if a.link.pair then ctx.device:keep_awake(150000)
     elseif a.p.awake then awake(ctx) end
-    if a.link.connected and a.link:due(ctx)<=0 and not a.link.busy then
+    local switched=radioChanged(ctx)
+    if switched and a.link.busy then a.checkAfterRequest=true end
+    -- A request wakes saved Wi-Fi. Even a recent snapshot may come from a
+    -- sleep wake that ran out of time before getting the daily readings.
+    local recover=switched or a.retry or
+        (opening and (not a.wifi or transport[a.link.err] or a.link.err=="Refresh incomplete"))
+    a.retry=nil
+    if a.link.connected and not a.link.busy and (recover or a.link:due(ctx)<=0) then
         if a.note=="VRM refreshed" then a.note=nil end
-        if a.link:refresh(ctx,changed) then
+        if a.link:refresh(ctx,changed,recover) then
             -- Pending requests have their own next deadline. A synchronous
             -- failure already scheduled its next attempt through changed().
             if a.link.busy then changed(ctx) end
             return
         end
     end
-    changed(ctx)
+    if opening or switched or a.page=="board" then changed(ctx) else schedule(ctx) end
 end
 schedule=function(ctx)
     if a.timer then a.timer:cancel() end
@@ -63,11 +79,20 @@ schedule=function(ctx)
         if a.page=="board" and delay>0 then
             seconds=delay<=5 and 1 or (delay-1)%5+1
         end
+        -- Watch for a Wi-Fi change in menus too, without redrawing them.
+        seconds=math.min(seconds,a.retry and 1 or 5)
     end
     a.timer=ctx:after(math.max(1000,math.ceil(seconds*1000)),step)
 end
 changed=function(ctx)
     local lostAccess=a.d and not a.link.connected
+    if not a.link.busy then
+        local switched=radioChanged(ctx)
+        -- A join can finish between two timer ticks or during a slow POST.
+        -- Only retry a failed cycle, never race a healthy in-flight request.
+        a.retry=a.wifi and (switched or a.checkAfterRequest) and transport[a.link.err]
+        a.checkAfterRequest=nil
+    end
     read(ctx)
     if a.page=="connect" and a.d then page(ctx,"board")
     elseif (a.page=="board" or a.page=="details") and not a.d then page(ctx,"connect")
@@ -141,14 +166,18 @@ local function connect(ctx)
     end)
     ctx:invalidate()
 end
+local function foreground(ctx)
+    if ctx.net then ctx.net:keep_wifi(-1) end
+    if a.timer then a.timer:cancel() end
+    step(ctx,true)
+end
 function on_load(ctx)
     I.init(ctx)
     a.link=L.open(ctx)
     a.p=P.load(ctx,a.link)
     read(ctx)
     page(ctx,home())
-    if a.p.awake then awake(ctx) end
-    if not a.link:refresh(ctx,changed) or a.link.busy then schedule(ctx) end
+    foreground(ctx)
 end
 local function back(ctx)
     if a.page=="setup" then
@@ -301,10 +330,7 @@ function on_input(ctx,ev)
     return true
 end
 function on_resume(ctx)
-    if a.link.connected and a.link:due(ctx)<=0 then
-        if a.timer then a.timer:cancel() end
-        step(ctx)
-    else changed(ctx) end
+    foreground(ctx)
 end
 function on_leave(ctx)
     if a.timer then a.timer:cancel() end

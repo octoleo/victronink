@@ -37,7 +37,12 @@ function S.settings(ctx,g,a)
         l.connected and {"Sign out",T("Review"),257} or {"Stay signed in",toggle(l.remember),257}
     }
     rows(g,T,options,88,67,a.focus)
-    text(g,240,657,447,T(l.busy and "Connecting..." or a.note or l.err or "Wi-Fi wakes use extra battery."),17,true)
+    local note=l.busy and "Connecting..." or a.note
+    local message=T(note or l.err or "Wi-Fi wakes use extra battery.")
+    if not note and l.err and l.failedPart then
+        message=T(l.failedPart=="today" and "Totals" or "Latest report").." · "..message
+    end
+    text(g,240,657,447,message,17,true)
     text(g,240,690,446,T("Books use their own static sleep cover."),17)
     I.button(g,12,723,l.connected and 222 or 456,55,T("Back"),a.focus==9)
     if l.connected then I.button(g,246,723,222,55,T("Refresh VRM"),a.focus==10) end
@@ -82,7 +87,9 @@ function S.details(ctx,g,a)
     if #list==0 then text(g,240,340,445,T("Unavailable"),21) end
     rows(g,T,list,133,i==0 and 54 or 62)
     if i==3 and V("grid_power_w") then text(g,240,593,440,T("Positive imports, negative exports"),17) end
-    text(g,240,662,448,B.stamp(ctx,a),17,true)
+    local age=a.age
+    local stamp=age and (age<60 and T("Just now") or ctx.i18n:t("{minutes} min ago",{minutes=age//60})) or T("Time unknown")
+    text(g,240,662,448,T("Latest report").." · "..stamp.." · "..T("1 min refresh"),17,true)
     local nextId=S.nextDetail(a,layout)
     I.button(g,12,717,nextId and 222 or 456,56,T("Dashboard"),a.focus==1)
     if nextId then I.button(g,246,717,222,56,T(B.names[nextId] or "Summary"),a.focus==2) end

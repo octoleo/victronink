@@ -96,7 +96,13 @@ Every minute the reader asks [Victron MCP](https://mcp.victronenergy.com/mcp) fo
 
 ## Fast reopening and offline access
 
-With **Stay signed in** enabled, Victronink can reopen the last saved readings while it reconnects. If Wi-Fi drops, the dashboard shows the age of the data and keeps counting down. It retries every minute unless Victron requests a longer wait. Updates resume automatically when the connection returns.
+With **Stay signed in** enabled, Victronink can reopen your saved readings while it reconnects. If Wi-Fi is asleep, opening the dashboard starts a VRM request immediately so the reader can join a saved network. Victronink asks the reader to keep Wi-Fi on while the app is open. This uses extra battery. Locking or exiting ends that request to keep Wi-Fi on.
+
+If the network drops, the countdown continues. The app retries every minute and checks for reconnection every five seconds. When Wi-Fi returns, the app refreshes live readings and daily totals. Victron’s retry limits still apply.
+
+On the dashboard and sleep screen, the status row shows the last reported Victron state, such as **ESS · Charging**. The Wi-Fi icon shows the reader’s connection. Open **Settings** to check for a request error or choose **Refresh VRM** to try again.
+
+**Today** shows the time of its last successful update in the reader’s local time. For example, **Totals · 10:28** means the reader last received valid daily figures at 10:28. If only live power updates, the daily figures and their time stay unchanged. If only the totals update, the last live readings and system state remain on screen. Totals expire at the installation’s local midnight.
 
 ## Privacy and sign-out
 

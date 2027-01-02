@@ -13,12 +13,19 @@ The reader tests exercise the actual Lua entry points with synthetic credentials
 | Registration | Exact callback and public client, read-only scope, grants, refusal of secrets and incomplete metadata, offline reader configuration |
 | Reader | Classic and Pro, all 11 languages, installation selection, optional persistence, encrypted files, scoped cache, lock wake, refresh rotation, revocation and storage faults |
 | Transport | JSON and finite SSE, fresh sessions on manual refresh, one-minute retries for live and daily data, partial failures, offline recovery, local midnight and server retry deadlines |
+| Wi-Fi | Cold radio with a fresh cache, foreground hold, connection changes during a request, recovery without duplicate requests, sleep time budget, separate live and daily diagnostics in Settings, cancellation and server cooldown |
 | Accounts | Select by VRM ID, page through and reorder installations, restart, sleep, a failed first refresh after a switch, cancel a switch, confirm sign-out and sign into another account |
 | Measurements | System overview filter, phase sums in W and kW, duplicate readings, incomplete pages, individual device exclusion, measured zero and optional solar capacity |
-| Display | Header clearance, wider device fonts, numeric countdown during pending and failed requests, Essential and Non-Essential row order, all 512 combinations of card and daily total visibility across the dashboard and sleep screen, battery gauge bounds, touch and button navigation, local report time and saved data warnings |
+| Display | Header clearance, wider device fonts, numeric countdown during pending and failed requests, Essential and Non-Essential row order, all 512 combinations of card and daily total visibility across the dashboard and sleep screen, battery gauge bounds, touch and button navigation, local report time, stable system status and the last successful totals timestamp on both screens |
 | Deployment | Wrangler dry run and a test that the shipped reader sends the configured Worker client ID. Victron accepted the public client for `https://victronink.octoleo.org/oauth/callback`. |
 
 Before release, test phone approval on iPhone and Android, verify grant renewal and compare live measurements with VRM on both readers. Check the Cloudflare hostname from a physical reader, including HTTPS, headers, time budget and battery use. Test a revoked grant and a dropped Wi-Fi connection. The host supports one request at a time and retains at most 128 KiB of each response.
+
+## Reader Wi-Fi check
+
+1. Save a Wi-Fi network and sign in. Close Victronink, let the radio switch off, then reopen within a minute. The saved dashboard should appear immediately and connect without opening another app.
+2. While viewing the dashboard, move out of range. Check that the countdown continues and the previous readings remain visible. Check that the system state stays visible on both screens and connection errors appear in **Settings**. Return to coverage and check the Wi-Fi icon. The **Totals** time advances only when a new daily response arrives. Allow for any server retry delay.
+3. Leave the dashboard open for a few minutes, then lock and unlock. Verify that the selected installation is unchanged and that the next eligible update succeeds. The sleep screen follows the firmware’s wake and power limits.
 
 ## Reproducing the checks
 

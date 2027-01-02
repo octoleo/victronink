@@ -26,6 +26,7 @@ if __name__ == "__main__":
     check_lua("tests/board_test.lua")
     if args.reader:
         run([executable, "tests/test_locales.py", "-v"], check=True)
+        run([executable, "tests/test_wifi.py", "-v"], check=True)
     else:
         run([executable, "tests/worker_flow.py", "-v"], check=True)
         run(["npm", "test"], cwd=root / "worker", check=True)

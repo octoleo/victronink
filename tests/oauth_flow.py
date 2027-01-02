@@ -139,6 +139,12 @@ class OAuthBase(ReaderHost):
         self.sites(token=dict(TOKEN, **changes))
         self.readings()
 
+    def error_in_settings(self, error):
+        self.assertNotIn(error, " ".join(self.labels))
+        self.tap(355, 742)
+        self.expects("Settings", error)
+        self.key("back")
+
 
 class OAuthTests(OAuthBase):
     def test_brand_assets_and_header(self):
@@ -356,8 +362,8 @@ class OAuthTests(OAuthBase):
         self.vm.execute("local now=ctx.clock.now; ctx.clock.now=function() "
                         "local t=now(); t.offset_minutes=120; return t end")
         self.draw()
-        self.expects("As of 14:34", "Saved data", "5.20 kW", "3.20 kW", "42.6 kWh")
-        for label in ("Details", "Settings", "Unlock to view details", "1 min refresh"):
+        self.expects("As of 14:34", "Totals · 14:35", "5.20 kW", "3.20 kW", "42.6 kWh")
+        for label in ("Details", "Settings", "Unlock to view details", "1 min refresh", "Saved data"):
             self.assertNotIn(label, " ".join(self.labels))
         self.assertIsNone(self.g.job)
 
@@ -408,7 +414,8 @@ class OAuthTests(OAuthBase):
             self.assertEqual(json.loads(req.body)["params"]["name"], method)
             self.respond("", 0, ok=False, err="no_network")
         for _ in range(2):
-            self.expects("Reader offline", "01:00", "42.6 kWh")
+            self.expects("Totals · 12:35", "01:00", "42.6 kWh")
+            self.error_in_settings("Reader offline")
             self.g.advance(55)
             self.assertIsNone(self.g.job)
             self.draw()
@@ -574,7 +581,8 @@ class OAuthTests(OAuthBase):
         self.g.advance(60)
         self.readings(CABIN)
         self.start(lock=True, net=False, epoch=self.epoch+90)
-        self.expects("Cabin", "Saved data")
+        self.expects("Cabin", "Totals · 12:36")
+        self.assertNotIn("Saved data", " ".join(self.labels))
         self.start(lock=True, epoch=self.epoch+128)
         self.rpc("initialize")
         self.readings(CABIN)
@@ -635,7 +643,8 @@ class OAuthTests(OAuthBase):
         self.expects("00:05")
         self.g.advance(5)
         self.draw()
-        self.expects("01:00", "Home", "Network unavailable")
+        self.expects("01:00", "Home", "Totals · 12:35")
+        self.error_in_settings("Network unavailable")
         self.assertIn(LOGIN, self.files)
 
     def test_automatic_renewal_and_rotated_refresh(self):
@@ -698,7 +707,7 @@ class OAuthTests(OAuthBase):
                         'if k=="victron-login.bin" then return nil,"io_error" end '
                         'return put(ctx.storage,k,...) end')
         self.respond(dict(TOKEN, refresh_token="replacement"))
-        self.expects("Check reader storage")
+        self.error_in_settings("Check reader storage")
         self.assertEqual(old, self.files[LOGIN])
         self.vm.execute('ctx.storage.write=put')
         self.g.advance(60)
@@ -717,9 +726,11 @@ class OAuthTests(OAuthBase):
         self.paired()
         self.g.advance(60)
         self.respond({},429,{"retry-after":"300"})
-        self.expects("VRM busy", "05:00")
+        self.expects("Totals · 12:35", "05:00")
+        self.error_in_settings("VRM busy")
         self.start(epoch=self.epoch+367)
-        self.expects("VRM busy","Home")
+        self.expects("Totals · 12:35", "Home", "00:01")
+        self.error_in_settings("VRM busy")
         self.assertIsNone(self.g.job)
         self.g.advance(1)
         self.rpc("initialize")

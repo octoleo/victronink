@@ -13,7 +13,7 @@ local function persist(ctx,l,site)
 end
 local function save(ctx,l)
     if not S.save(ctx,S.cache,{binding=l:binding(),snapshot=l.snapshot,last=l.last,
-        retryAt=l.retryAt,err=l.err}) then l.err="Cannot save readings" end
+        retryAt=l.retryAt,err=l.err,failedPart=l.failedPart}) then l.err="Cannot save readings" end
 end
 function L.open(ctx)
     local l=setmetatable({connected=false,busy=false,remember=true},L)
@@ -35,7 +35,11 @@ function L.open(ctx)
         -- Ignore exponential delays saved by older builds. Only Victron's
         -- explicit retry deadline may delay a poll beyond the next minute.
         l.last=E.id(cache.last)
-        if type(cache.err)=="string" then l.err=cache.err end
+        if type(cache.err)=="string" then
+            -- A previous test build stored this label when a wake ran out of time.
+            l.err=cache.err=="Saved data" and "Refresh incomplete" or cache.err
+        end
+        if cache.failedPart=="live" or cache.failedPart=="today" then l.failedPart=cache.failedPart end
     end
     return l
 end
@@ -67,7 +71,7 @@ local function forget(ctx,l,reason)
     if not S.remove(ctx,S.auth) then l.err=STORAGE; return false end
     l:cancel()
     l.user,l.grant,l.site,l.choice,l.snapshot,l.connected=nil,nil,nil,nil,nil,false
-    l.last,l.startedMs,l.retryAt,l.err,l.dirty=nil,nil,nil,reason,nil
+    l.last,l.startedMs,l.retryAt,l.err,l.dirty,l.failedPart=nil,nil,nil,reason,nil,nil
     local cleared=S.remove(ctx,S.cache)
     if not P.clear(ctx) or not cleared then l.err=STORAGE end
     return true
@@ -106,7 +110,7 @@ local function authorized(ctx,l,request,done)
         end)
     end
     send=function(c)
-        request(c,l.grant.access,function(active,value,err,status)
+        request(c,l.grant.access,function(active,value,err,status,failedPart)
             if status==401 and not renewed and not active.lock then renew(active); return end
             if status==401 then
                 if renewed then done(active,nil,"Sign in again",true); return end
@@ -115,7 +119,7 @@ local function authorized(ctx,l,request,done)
                 if not saveGrant(active) then return end
                 done(active,nil,"Renewing login"); return
             end
-            done(active,value,err,status==403)
+            done(active,value,err,status==403,failedPart)
         end)
     end
     local now=O.epoch(ctx)
@@ -127,7 +131,7 @@ end
 function L:discover(ctx,done)
     if ctx.lock or self.busy or self.pair then return end
     if cooldown(ctx,self)>0 then self.err="VRM busy"; done(ctx); return end
-    self.err,self.retryAt=nil,nil
+    self.err,self.retryAt,self.failedPart=nil,nil,nil
     local function fail(c,err,invalid)
         if invalid and self.connected then
             forget(c,self,err)
@@ -164,12 +168,12 @@ function L:select(ctx,index)
         end
         self.last,self.startedMs,self.snapshot=nil,nil,nil
     end
-    self.choice,self.site,self.connected,self.sites,self.err=site,site.id,true,nil,nil
+    self.choice,self.site,self.connected,self.sites,self.err,self.failedPart=site,site.id,true,nil,nil,nil
     return true
 end
-function L:refresh(ctx,done,manual)
+function L:refresh(ctx,done,force)
     if self.busy or self.sites or not self.connected or (ctx.lock and not ctx.lock.net) then return false end
-    if cooldown(ctx,self)>0 or (not manual and self:due(ctx)>0) then return false end
+    if cooldown(ctx,self)>0 or (not force and self:due(ctx)>0) then return false end
     -- Anchor the next poll to the start of this attempt, including a slow
     -- response or an offline failure. The countdown runs during both calls.
     self.last,self.startedMs=O.epoch(ctx),ctx.clock:millis()
@@ -181,16 +185,16 @@ function L:refresh(ctx,done,manual)
             self.last=self.last-self.last%INTERVAL
         end
     end
-    if manual then self.mcp=nil end
+    if force then self.mcp=nil end
     self:age(ctx)
     authorized(ctx,self,function(c,key,cb)
         M.refresh(c,self,key,self.choice,self.snapshot,cb)
-    end,function(c,d,err,invalid)
+    end,function(c,d,err,invalid,failedPart)
         if invalid then
             forget(c,self,err)
         else
             if d then self.snapshot=d end
-            self.err=err
+            self.err,self.failedPart=err,failedPart
             if self.remember then save(c,self) end
         end
         done(c)

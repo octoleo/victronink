@@ -23,12 +23,12 @@ class ReaderHost(unittest.TestCase):
         self.files = {}
         self.start()
 
-    def start(self, touch=True, lock=False, locale="en", net=True, epoch=None):
+    def start(self, touch=True, lock=False, locale="en", net=True, epoch=None, wifi=True):
         """Start a new reader VM without discarding previous private files."""
         vm = self.vm = LuaRuntime(unpack_returned_tuples=True)
         g = self.g = vm.globals()
         g.reader = self.directory.as_posix()
-        g.touch, g.lock, g.network = touch, lock, net
+        g.touch, g.lock, g.network, g.wifi = touch, lock, net, wifi
         g.epoch = self.epoch if epoch is None else epoch
         g.answer = self.answer
         g.locale = locale

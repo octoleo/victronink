@@ -5,6 +5,7 @@ local null={}
 local sec,ms=1709210096,0
 local sent,job,reply,docs,seq
 local ctx={
+    device={radios=function() return {wifi_connected=true} end},
     json={null=null,encode=function(_,v) sent=v; return "encoded" end,
         decode=function(_,s) return docs[s] end},
     clock={now=function() return {valid=true,epoch_sec=sec} end,
@@ -120,9 +121,9 @@ local function reset()
     link={user="grant"}
     docs,seq,reply,sent,ms={},0,nil,nil,0
 end
-local function done(c,data,err,status)
+local function done(c,data,err,status,failedPart)
     assert(c==ctx and not link.busy and not link.pending)
-    reply={data=data,err=err,status=status}
+    reply={data=data,err=err,status=status,failedPart=failedPart}
 end
 local function respond(status,body,headers,extra)
     local cb=job.cb
@@ -210,12 +211,12 @@ refresh(cached)
 respond(200,"bad live reply")
 assert(sent.params.name=="get_energy_stats")
 success(copy(daily,{summary_kwh={solar_production=17}}))
-assert(reply.err and reply.data.source.timestamp==1709210096)
+assert(reply.err and reply.failedPart=="live" and reply.data.source.timestamp==1709210096)
 assert(reply.data.today.solar_kwh==17 and reply.data.today.fetched==sec)
 refresh(reply.data)
 success(copy(live,{pv_power_w=5500}))
 respond(200,"bad daily reply")
-assert(reply.err and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
+assert(reply.err and reply.failedPart=="today" and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
 local saved=sec
 sec=reply.data.today.expires_epoch-1
 refresh(reply.data)
@@ -324,13 +325,48 @@ reset(); list()
 link.pending,link.busy=nil,false
 respond(200,doc(rpc(1,{protocolVersion="2025-11-25"})))
 assert(not reply and not job)
+-- On first connection, a missing live response must not discard valid totals.
+reset()
+refresh()
+initialize()
+respond(0,"",{},{ok=false,err="timeout"})
+assert(sent.params.name=="get_energy_stats")
+success(daily)
+assert(reply.failedPart=="live" and reply.data.today.solar_kwh==15.5)
+assert(E.valid(reply.data,site.id) and not E.valid(reply.data,99))
+assert(not next(reply.data.metrics) and not reply.data.source.timestamp)
+assert(not E.valid(E.snapshot("grant",site),site.id))
+assert(not E.valid(copy(reply.data,{today={fetched=sec,expires_epoch=sec+60}}),site.id))
+
+-- A slow handshake used to leave no time for Today after 19 s. Use the
+-- remaining wake budget without borrowing time from the next minute.
 reset()
 ctx.lock={net=true}
 refresh()
+ms=11000
 initialize()
-ms=18500
+assert(job.req.timeout_ms==11000)
+ms=19000
+success(live)
+assert(sent.params.name=="get_energy_stats" and job.req.timeout_ms==7000)
+success(daily)
+assert(not reply.err and reply.data.today.fetched==sec)
+reset()
+link.wakeStarted=0
+ms=6500 -- time spent renewing the grant before MCP
+refresh()
+initialize()
+assert(job.req.timeout_ms==15500)
+ms=25500
 success(live)
 assert(not job and reply.data and not next(reply.data.today))
+assert(reply.err=="Refresh incomplete" and reply.failedPart=="today")
+reset()
+refresh(cached)
+initialize()
+ms=25500
+success(live)
+assert(not job and reply.data.today==cached.today and reply.err=="Refresh incomplete")
 ctx.lock=nil
 reset(); list()
 respond(400,doc({jsonrpc="2.0",id=1,error={code=-32022}}))
