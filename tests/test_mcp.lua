@@ -5,6 +5,7 @@ local null={}
 local sec,ms=1709210096,0
 local sent,job,reply,docs,seq
 local ctx={
+    device={radios=function() return {wifi_connected=true} end},
     json={null=null,encode=function(_,v) sent=v; return "encoded" end,
         decode=function(_,s) return docs[s] end},
     clock={now=function() return {valid=true,epoch_sec=sec} end,
@@ -120,9 +121,9 @@ local function reset()
     link={user="grant"}
     docs,seq,reply,sent,ms={},0,nil,nil,0
 end
-local function done(c,data,err,status)
+local function done(c,data,err,status,failedPart)
     assert(c==ctx and not link.busy and not link.pending)
-    reply={data=data,err=err,status=status}
+    reply={data=data,err=err,status=status,failedPart=failedPart}
 end
 local function respond(status,body,headers,extra)
     local cb=job.cb
@@ -210,12 +211,12 @@ refresh(cached)
 respond(200,"bad live reply")
 assert(sent.params.name=="get_energy_stats")
 success(copy(daily,{summary_kwh={solar_production=17}}))
-assert(reply.err and reply.data.source.timestamp==1709210096)
+assert(reply.err and reply.failedPart=="live" and reply.data.source.timestamp==1709210096)
 assert(reply.data.today.solar_kwh==17 and reply.data.today.fetched==sec)
 refresh(reply.data)
 success(copy(live,{pv_power_w=5500}))
 respond(200,"bad daily reply")
-assert(reply.err and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
+assert(reply.err and reply.failedPart=="today" and reply.data.metrics.pv_power_w.value==5500 and reply.data.today.solar_kwh==17)
 local saved=sec
 sec=reply.data.today.expires_epoch-1
 refresh(reply.data)
@@ -331,6 +332,13 @@ initialize()
 ms=18500
 success(live)
 assert(not job and reply.data and not next(reply.data.today))
+assert(reply.err=="Saved data" and reply.failedPart=="today")
+reset()
+refresh(cached)
+initialize()
+ms=18500
+success(live)
+assert(not job and reply.data.today==cached.today and reply.err=="Saved data")
 ctx.lock=nil
 reset(); list()
 respond(400,doc({jsonrpc="2.0",id=1,error={code=-32022}}))

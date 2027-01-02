@@ -3,7 +3,7 @@
 local D=require("lib.deployment")
 local O={}
 local VIC="https://mcp.victronenergy.com"
-local AGENT=require("lib.client").agent
+local client=require("lib.client")
 local INVALID="Invalid login response"
 local function ascii(s,max)
     return type(s)=="string" and #s>=1 and #s<=max and not s:find("[^!-~]")
@@ -33,8 +33,8 @@ local function post(ctx,l,url,fields,form,cb)
     local pending={}
     l.busy,l.pending=true,pending
     local job,why=ctx.net:request({
-        url=url,method="POST",body=body,timeout_ms=ctx.lock and 6500 or 15000,
-        headers={["user-agent"]=AGENT,accept="application/json",
+        url=url,method="POST",body=body,timeout_ms=ctx.lock and 6500 or client.timeout(ctx,15000),
+        headers={["user-agent"]=client.agent,accept="application/json",
             ["content-type"]=form and "application/x-www-form-urlencoded" or "application/json"}
     },function(c,res)
         if pending~=l.pending then return end

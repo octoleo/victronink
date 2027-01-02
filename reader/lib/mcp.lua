@@ -105,7 +105,8 @@ local function connection(ctx,link,key)
         if c.lock then
             -- Leave the rest of a 28 s lock-screen wake for token renewal/rendering.
             local left=19000-((c.clock:millis()-started)&0x7fffffff)
-            if left<1000 then return cb(c,nil,"Request timed out") end
+            -- No request was sent if the wake ran out of time.
+            if left<1000 then return cb(c,nil,"Saved data") end
             timeout=math.min(timeout,left)
         end
         local headers={accept="application/json, text/event-stream",["content-type"]="application/json",
@@ -116,11 +117,11 @@ local function connection(ctx,link,key)
         end
         local pending={}
         link.pending,link.busy=pending,true
-        local job,why=c.net:request({url=URL,method="POST",headers=headers,body=body,timeout_ms=timeout},
+        local job,why=c.net:request({url=URL,method="POST",headers=headers,body=body,timeout_ms=client.timeout(c,timeout)},
             function(active,res)
                 if pending~=link.pending then return end
                 link.pending,link.busy=nil,false
-                session.stale=not res.ok
+                session.stale=session.stale or not res.ok
                 local data,err,code=check(active,link,res,id)
                 cb(active,data,err,res.status,res.headers,code)
             end)
@@ -170,7 +171,7 @@ local function connection(ctx,link,key)
                     params={name=name,arguments=args}})
                 if not body then return cb(active,nil,BAD) end
             end
-            local timeout=name=="get_energy_stats" and 10000 or 16000
+            local timeout=name=="get_energy_stats" and 20000 or 16000
             post(active,s,id,body,timeout,name,function(current,r,problem,rc)
                 if rc==404 and s.sid then
                     link.mcp=nil
@@ -226,8 +227,12 @@ function M.refresh(ctx,link,key,site,previous,done)
             local today=stats and E.today(active,stats,site.id,fetched)
             if today then snapshot.today=today else problem=problem or BAD end
             if rc==403 then snapshot.today={} end
-            if rc==429 or rc==503 then return done(active,snapshot,problem,rc) end
-            done(active,snapshot,err or problem)
+            -- A partial failure must not mark the successful section as stale.
+            local failedPart
+            if err and today then failedPart="live"
+            elseif not err and problem then failedPart="today" end
+            if rc==429 or rc==503 then return done(active,snapshot,problem,rc,failedPart) end
+            done(active,snapshot,err or problem,nil,failedPart)
         end)
     end)
 end

@@ -205,7 +205,9 @@ local busy=draw("refreshing",live,nil,false,61)
 assert(busy.countdown=="00:58" and busy.status=="Discharging" and busy.labels["Totals · 14:29"])
 offline=true
 local stale=draw("offline",live,nil,false,5,"Reader offline")
-assert(stale.disconnected and stale.countdown=="00:58" and stale.labels["Reader offline · 3 min ago"])
+assert(stale.disconnected and stale.countdown=="00:58" and stale.labels["Connecting..."])
+assert(stale.labels["Saved data · 14:29"])
+countdown.busy=false
 offline=false
 local sleep=draw("sleep",live,nil,true,61)
 assert(sleep.labels["Time unknown"] and not sleep.labels["00:58"])

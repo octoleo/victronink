@@ -14,7 +14,7 @@ ctx={
     storage={read=function(_,k) return read(k),"not_found" end,
              write=function(_,k,v) write(k,v); return true end,
              remove=function(_,k) remove(k); return true end},
-    device={battery=function() return {percent=72} end,radios=function() return {wifi_connected=true} end,
+    device={battery=function() return {percent=72} end,radios=function() return {wifi_connected=wifi} end,
             keep_awake=function(_,t) awake=t end,display=function() return {dark=false} end},
     fonts={size=function(_,px) return {line_height=px,measure=function(_,s)
         return math.floor(utf8.len(s)*px*.55)
@@ -28,11 +28,18 @@ ctx={
         return ((translations[s] or s):gsub("{(%w+)}",params or {}))
     end}, invalidate=function() end,
     qr={encode=function(_,s) qr=s; return {width=260,release=function() qr=nil end} end},
-    net=network and {request=function(_,req,cb)
-        assert(not job,"overlapping requests")
-        job={req=req,cb=cb,cancel=function() job=nil end}
-        return job
-    end} or nil
+    net=network and {
+        keep_wifi=function(_,ms)
+            assert(not lock,"keep_wifi is unavailable in lockscreen sessions")
+            assert(math.type(ms)=="integer" and ms>=-1 and ms<=2147483647)
+            keep_wifi=ms
+        end,
+        request=function(_,req,cb)
+            assert(not job,"overlapping requests")
+            job={req=req,cb=cb,cancel=function() job=nil end}
+            return job
+        end
+    } or nil
 }
 function ctx:after(wait,cb)
     assert(wait>0 and math.type(wait)=="integer" and not lock)
