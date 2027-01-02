@@ -8,7 +8,7 @@ Discharging	放电中
 Idle	空闲
 Status unavailable	状态未知
 Just now	刚刚
-min ago	分钟前
+{minutes} min ago	{minutes} 分钟前
 Time unknown	时间未知
 As of	数据时间
 Delayed data	数据延迟
@@ -137,3 +137,17 @@ Sign out	退出登录
 Sign out on this reader?	要在本设备上退出登录吗？
 Refresh VRM	刷新 VRM
 VRM refreshed	VRM 已刷新
+Inverting	逆变中
+Ext. control	外部控制
+External control	外部控制
+Pass-through	旁路供电
+Bulk	恒流充电
+Absorption	吸收充电
+Float	浮充
+Storage	存储模式
+Sustain	维持模式
+Low power	低功耗
+Fault	故障
+Starting	启动中
+Unknown	未知
+Equalizing	均衡充电

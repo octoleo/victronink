@@ -1,0 +1,153 @@
+SOLAR	SOLAIRE
+BATTERY	BATTERIE
+GRID	RÉSEAU
+CONSUMPTION	CONSOMMATION
+TODAY	AUJOURD’HUI
+Charging	En charge
+Discharging	En décharge
+Idle	Au repos
+Status unavailable	État inconnu
+Just now	À l’instant
+{minutes} min ago	Il y a {minutes} min
+Time unknown	Heure inconnue
+As of	Relevé à
+Delayed data	Données en retard
+Saved data	Données locales
+Latest report	Dernier relevé
+1 min refresh	Toutes les minutes
+Total PV power	Puissance PV totale
+Unavailable	Indisponible
+EXPORTING	INJECTION
+IMPORTING	SOUTIRAGE
+BALANCED	ÉQUILIBRE
+Export	Injection
+Import	Soutirage
+Essential	Essentielles
+Non-Essential	Non essentielles
+Ess.	Ess.
+Non-E.	Non ess.
+Totals	Totaux
+Solar	Solaire
+Consumed	Consommation
+From grid	Du réseau
+To grid	Vers le réseau
+Details	Détails
+Settings	Réglages
+Use as sleep screen	Utiliser en veille
+Keep dashboard awake	Garder l’écran actif
+Display name	Nom affiché
+Solar capacity	Puissance crête PV
+Grid scale	Échelle réseau
+AC load scale	Échelle charges CA
+Change installation	Changer d’installation
+Choose	Choisir
+Connect VRM	Connexion à VRM
+On	Oui
+Off	Non
+Unset	Non définie
+Automatic	Automatique
+Open	Ouvrir
+Review	Vérifier
+Connecting...	Connexion…
+Wi-Fi wakes use extra battery.	Les réveils Wi-Fi consomment plus de batterie.
+Books use their own static sleep cover.	En lecture, la couverture reste fixe en veille.
+Back	Retour
+Battery	Batterie
+Grid	Réseau
+AC loads	Charges CA
+System	Système
+Inverter	Onduleur
+DC solar	Solaire CC
+AC solar	Solaire CA
+Today	Aujourd’hui
+State of charge	État de charge
+State	État
+Power	Puissance
+Voltage	Tension
+Current	Courant
+Frequency	Fréquence
+Generator	Groupe électrogène
+DC system	Système CC
+Positive imports, negative exports	Soutirage positif, injection négative
+Dashboard	Tableau de bord
+Summary	Résumé
+Choose installation	Choisir une installation
+Installation	Installation
+VRM ID	ID VRM
+Previous	Précédent
+Next	Suivant
+No installations found	Aucune installation trouvée
+Try again	Réessayer
+Cancel	Annuler
+Read-only Victron dashboard	Tableau de bord Victron en lecture seule
+Unlock to connect	Déverrouillez pour vous connecter
+Waiting for readings	En attente des relevés
+Enter 0.1 to 9999 kW	Saisissez entre 0,1 et 9999 kW
+Check reader storage	Vérifiez la mémoire de la liseuse
+Solar capacity (kW)	Puissance crête PV (kW)
+Grid scale (kW)	Échelle réseau (kW)
+AC load scale (kW)	Échelle charges CA (kW)
+Reader offline	Liseuse hors ligne
+Request timed out	Délai dépassé
+Set the reader clock	Réglez l’heure
+Network unavailable	Réseau indisponible
+Network busy	Réseau occupé
+Cannot save readings	Échec de l’enregistrement
+Connect your installation	Connectez votre installation
+Invalid VRM response	Réponse VRM invalide
+VRM response too large	Réponse VRM trop longue
+VRM access denied	Accès VRM refusé
+Cannot reach VRM	VRM inaccessible
+Token rejected by VRM	Jeton refusé par VRM
+VRM busy	VRM occupé
+VRM unavailable	VRM indisponible
+Stay signed in	Rester connecté
+Setup instructions	Guide de configuration
+The app owner sets this up once.	L’auteur configure l’app une seule fois.
+This build needs a registered callback.	Il faut enregistrer une URL de retour.
+Have your phone ready.	Préparez votre téléphone.
+Stay signed in on this reader	Rester connecté sur cette liseuse
+Sign out when you leave	Déconnexion à la fermeture
+Show QR code	Afficher le code QR
+New code	Nouveau code
+Scan with your phone	Scannez avec votre téléphone
+Scan the QR code with your phone	Scannez le code QR avec le téléphone
+Check this code on your phone.	Vérifiez ce code sur votre téléphone.
+Sign in to Victron and approve access.	Connectez-vous à Victron et autorisez l’accès.
+Sign in to Victron	Connectez-vous à Victron
+Approve read-only access	Autorisez l’accès en lecture seule
+Minutes left	Minutes restantes
+Creating QR code...	Création du code QR…
+Finishing sign-in...	Finalisation de la connexion…
+Access declined	Accès refusé
+Pairing setup pending	Appairage à configurer
+Invalid login response	Réponse de connexion invalide
+Sign in again	Reconnectez-vous
+Victron login failed	Échec de connexion à Victron
+Unexpected access permissions	Autorisations inattendues
+Cannot start login	Connexion impossible
+QR code expired	Code QR expiré
+Cannot create QR code	Création du code QR impossible
+Retrying connection	Nouvel essai de connexion
+Check access in VRM	Vérifiez l’accès dans VRM
+Renewing login	Renouvellement de la session
+Removes your login and saved readings.	Efface la session et les relevés enregistrés.
+Also requests revocation from Victron.	Demande aussi à Victron de révoquer l’accès.
+Sign out	Se déconnecter
+Sign out on this reader?	Se déconnecter de cette liseuse ?
+Refresh VRM	Actualiser VRM
+VRM refreshed	VRM actualisé
+Inverting	Mode onduleur
+Ext. control	Commande ext.
+External control	Commande externe
+Pass-through	Dérivation
+Bulk	Charge rapide
+Absorption	Absorption
+Float	Entretien
+Storage	Stockage
+Sustain	Maintien
+Low power	Faible puissance
+Fault	Défaut
+Starting	Démarrage
+Unknown	Inconnu
+Equalizing	Égalisation

@@ -1,0 +1,12 @@
+{
+  "title": "Victronink",
+  "subtitle": "A read-only Victron VRM energy dashboard for your Xteink reader",
+  "description": "See where your solar power is going at a glance. Victronink brings the readings from your Victron VRM installation to your Xteink reader.\n\n• See solar production, battery charge, grid flow and consumption together.\n• Check today’s energy totals and open a card for more detail.\n• Choose an installation and switch sites in Settings.\n• Keep the dashboard on your sleep screen if you want. Wi-Fi updates use extra battery.\n\nThe dashboard checks for updates every minute and identifies saved readings when offline. Available measurements depend on your installation. Screenshots show sample data.\n\nRequires Wi-Fi, a phone to scan the QR code and a VRM account with access to an installation. Access is read-only. Victronink cannot change equipment settings. The reader interface and phone pairing pages support 11 languages.\n\nPrivacy policy\nhttps://github.com/octoleo/victronink/blob/main/PRIVACY.md",
+  "gameplay": "Choose Show QR code. Scan the code with your phone, match the six digits and approve read-only access on Victron’s site. If you have several installations, select one on the reader.\n\nOn X4 Pro, tap a card to open details. On X4 Classic, move with the direction keys, press OK to select and Back to return.\n\nOpen Settings to refresh VRM, change installations, enable the sleep screen or sign out. On a shared reader, turn off Stay signed in before pairing.",
+  "category": "everydayessentials",
+  "releaseNotes": "First release. Scan a QR code to connect to Victron VRM, choose your installation and see live readings and daily totals in 11 languages.",
+  "languages": ["en", "zh-CN"],
+  "devices": ["x4_pro", "x4_classic"],
+  "releaseMode": "manual",
+  "slug": "victronink"
+}

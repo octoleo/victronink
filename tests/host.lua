@@ -24,7 +24,9 @@ ctx={
     lock=lock and {net=network} or nil,lockscreen={is_default=function() return sleeping end,
         set_default=function() sleeping=true end, clear_default=function() sleeping=false end},
     input={pointer=touch,keys={ok=not touch},text=function(_,opts,cb) prompt=opts; cb(ctx,answer) end},
-    i18n={t=function(_,s) return translations[s] or s end}, invalidate=function() end,
+    i18n={locale=locale,t=function(_,s,params)
+        return ((translations[s] or s):gsub("{(%w+)}",params or {}))
+    end}, invalidate=function() end,
     qr={encode=function(_,s) qr=s; return {width=260,release=function() qr=nil end} end},
     net=network and {request=function(_,req,cb)
         assert(not job,"overlapping requests")

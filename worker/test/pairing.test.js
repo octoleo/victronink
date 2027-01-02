@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
 import { test } from "node:test";
 import { worker } from "../support/local.js";
+import { messages } from "../src/messages.js";
 
 const ORIGIN = "https://victronink.example.test";
 const ISSUER = "https://mcp.victronenergy.com";
@@ -234,4 +235,71 @@ test("the real alarm removes an unclaimed approval with a maximum lifetime of 60
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   assert.equal((await post(fetch, "/poll", proof)).status, 410);
+});
+
+test("phone language selection respects regional tags, preference weights and English fallback", async t => {
+  const fetch = worker(t);
+  for (const [header, expected] of [
+    ["", "en"], ["ko-KR, *;q=0.1", "en"], ["ja;q=0, de;q=0.2, fr-CA;q=0.8", "fr"],
+    ["it-CH;q=0.7, es;q=0.7", "it"], ["ru;q=bogus, nl;q=1.1, sv;q=0.3", "sv"],
+    ["ZH-hANT-hk", "zh-TW"], ["zh-HK", "zh-TW"], ["zh-MO", "zh-TW"], ["zh-Hans-TW", "zh"],
+    ['es-"><script>private</script>, de', "de"],
+  ]) {
+    const response = await fetch("/", { headers: header ? { "Accept-Language": header } : {} });
+    assert.equal(response.headers.get("Content-Language"), expected, header);
+    const html = await response.text();
+    assert.ok(html.includes(`<html lang="${expected}">`));
+    assert.doesNotMatch(html, /private|<script/);
+  }
+});
+
+test("all five phone screens use the phone's language without changing pairing", async t => {
+  const fetch = worker(t);
+  const { phone_url, confirm } = await pair(fetch);
+  const languages = {
+    en: "en-US", de: "de-DE", es: "es-MX", fr: "fr-FR", it: "it-IT", ja: "ja-JP",
+    nl: "nl-BE", ru: "ru-RU", sv: "sv-SE", zh: "zh-CN", "zh-TW": "zh-TW",
+  };
+  assert.deepEqual(Object.keys(messages).sort(), Object.keys(languages).sort());
+  for (const [language, tag] of Object.entries(languages)) {
+    const headers = { "Accept-Language": tag };
+    const copy = messages[language];
+    for (const [name, path] of Object.entries({
+      landing: "/", confirm: phone_url, denied: "/denied", complete: "/complete",
+      expired: "/oauth/callback?error=private",
+    })) {
+      const response = await fetch(path, { headers });
+      assert.equal(response.status, name === "expired" ? 410 : 200);
+      assert.equal(response.headers.get("Content-Language"), language);
+      assert.equal(response.headers.get("Vary"), "Accept-Language");
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      const html = await response.text();
+      const screen = copy[name];
+      for (const key of Object.keys(messages.en[name])) {
+        assert.ok(screen[key]?.trim(), `${language} ${name} ${key}`);
+        if (language !== "en") assert.notEqual(screen[key], messages.en[name][key]);
+      }
+      assert.ok(copy.footer?.trim());
+      if (language !== "en") assert.notEqual(copy.footer, messages.en.footer);
+      assert.ok(html.includes(`<html lang="${language}">`));
+      assert.ok(html.includes(`<title>${screen.title} · Victronink</title>`));
+      assert.ok(html.includes(`<h1>${screen.title}</h1><p>${screen.text}</p>`));
+      assert.ok(html.includes(`<footer>${copy.footer}<br>`));
+      assert.ok(copy.privacy?.trim());
+      assert.ok(html.includes('href="https://github.com/octoleo/victronink/blob/main/PRIVACY.md"'));
+      assert.ok(html.includes(`rel="noopener noreferrer" hreflang="en">${copy.privacy}</a>`));
+      assert.doesNotMatch(html, /undefined|private|<script/);
+      if (name === "confirm") {
+        assert.match(html, /<code>\d{6}<\/code>/);
+        assert.ok(html.includes(`<p>${screen.access}</p>`));
+        assert.ok(html.includes(`<button type="submit">${screen.button}</button>`));
+      } else {
+        assert.doesNotMatch(html, /<form|name="csrf"/);
+      }
+    }
+  }
+  assert.equal((await confirm()).status, 303);
+  const expired = await fetch(phone_url, { headers: { "Accept-Language": "ja" } });
+  assert.equal(expired.status, 410);
+  assert.ok((await expired.text()).includes(messages.ja.expired.title));
 });

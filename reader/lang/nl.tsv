@@ -1,0 +1,153 @@
+SOLAR	ZON
+BATTERY	ACCU
+GRID	NET
+CONSUMPTION	VERBRUIK
+TODAY	VANDAAG
+Charging	Laden
+Discharging	Ontladen
+Idle	In rust
+Status unavailable	Status onbekend
+Just now	Zojuist
+{minutes} min ago	{minutes} min geleden
+Time unknown	Tijd onbekend
+As of	Om
+Delayed data	Vertraagde data
+Saved data	Opgeslagen
+Latest report	Meting
+1 min refresh	Elke minuut
+Total PV power	PV-vermogen
+Unavailable	Niet beschikbaar
+EXPORTING	TERUGLEVERING
+IMPORTING	AFNAME
+BALANCED	IN BALANS
+Export	Naar net
+Import	Van net
+Essential	Essentieel
+Non-Essential	Niet-essentieel
+Ess.	Ess.
+Non-E.	Niet-ess.
+Totals	Totalen
+Solar	Zon
+Consumed	Verbruik
+From grid	Van het net
+To grid	Naar het net
+Details	Details
+Settings	Instellingen
+Use as sleep screen	Als slaapscherm gebruiken
+Keep dashboard awake	Scherm actief houden
+Display name	Weergavenaam
+Solar capacity	PV-piekvermogen
+Grid scale	Netschaal
+AC load scale	Schaal AC-belasting
+Change installation	Installatie wijzigen
+Choose	Kiezen
+Connect VRM	VRM koppelen
+On	Aan
+Off	Uit
+Unset	Niet ingesteld
+Automatic	Automatisch
+Open	Openen
+Review	Bekijken
+Connecting...	Verbinden…
+Wi-Fi wakes use extra battery.	Wifi in de slaapstand kost extra stroom.
+Books use their own static sleep cover.	Boeken tonen in de slaapstand hun omslag.
+Back	Terug
+Battery	Accu
+Grid	Net
+AC loads	AC-belasting
+System	Systeem
+Inverter	Omvormer
+DC solar	Zon (DC)
+AC solar	Zon (AC)
+Today	Vandaag
+State of charge	Laadniveau
+State	Status
+Power	Vermogen
+Voltage	Spanning
+Current	Stroom
+Frequency	Frequentie
+Generator	Generator
+DC system	DC-systeem
+Positive imports, negative exports	Afname positief, teruglevering negatief
+Dashboard	Dashboard
+Summary	Samenvatting
+Choose installation	Installatie kiezen
+Installation	Installatie
+VRM ID	VRM-ID
+Previous	Vorige
+Next	Volgende
+No installations found	Geen installaties gevonden
+Try again	Opnieuw proberen
+Cancel	Annuleren
+Read-only Victron dashboard	Victron-dashboard (alleen-lezen)
+Unlock to connect	Ontgrendel om te verbinden
+Waiting for readings	Wachten op meetwaarden
+Enter 0.1 to 9999 kW	Voer 0,1 tot 9999 kW in
+Check reader storage	Controleer de opslagruimte
+Solar capacity (kW)	PV-piekvermogen (kW)
+Grid scale (kW)	Netschaal (kW)
+AC load scale (kW)	Schaal AC-belasting (kW)
+Reader offline	E-reader offline
+Request timed out	Time-out bij verzoek
+Set the reader clock	Stel de klok in
+Network unavailable	Geen netwerk
+Network busy	Netwerk bezet
+Cannot save readings	Opslaan mislukt
+Connect your installation	Koppel je installatie
+Invalid VRM response	Ongeldig VRM-antwoord
+VRM response too large	VRM-antwoord te groot
+VRM access denied	Geen toegang tot VRM
+Cannot reach VRM	VRM niet bereikbaar
+Token rejected by VRM	VRM weigert token
+VRM busy	VRM bezet
+VRM unavailable	VRM niet beschikbaar
+Stay signed in	Aangemeld blijven
+Setup instructions	Instructies voor installatie
+The app owner sets this up once.	De appbeheerder stelt dit eenmalig in.
+This build needs a registered callback.	Deze versie vereist een geregistreerde callback-URL.
+Have your phone ready.	Houd je telefoon bij de hand.
+Stay signed in on this reader	Aangemeld blijven op deze e-reader
+Sign out when you leave	Afmelden bij afsluiten
+Show QR code	QR-code tonen
+New code	Nieuwe code
+Scan with your phone	Scan met je telefoon
+Scan the QR code with your phone	Scan de QR-code met je telefoon
+Check this code on your phone.	Vergelijk deze code met die op je telefoon.
+Sign in to Victron and approve access.	Meld je aan bij Victron en geef toegang.
+Sign in to Victron	Meld je aan bij Victron
+Approve read-only access	Geef alleen leestoegang
+Minutes left	Resterende minuten
+Creating QR code...	QR-code maken…
+Finishing sign-in...	Aanmelding afronden…
+Access declined	Toegang geweigerd
+Pairing setup pending	Koppeling nog niet ingesteld
+Invalid login response	Ongeldig antwoord bij aanmelden
+Sign in again	Meld je opnieuw aan
+Victron login failed	Aanmelden bij Victron mislukt
+Unexpected access permissions	Onverwachte toegangsrechten
+Cannot start login	Aanmelding starten mislukt
+QR code expired	QR-code verlopen
+Cannot create QR code	Kan geen QR-code maken
+Retrying connection	Opnieuw verbinden
+Check access in VRM	Check toegang in VRM
+Renewing login	Aanmelding vernieuwen
+Removes your login and saved readings.	Verwijdert je aanmelding en opgeslagen metingen.
+Also requests revocation from Victron.	Vraagt Victron ook de toegang in te trekken.
+Sign out	Afmelden
+Sign out on this reader?	Afmelden op deze e-reader?
+Refresh VRM	VRM vernieuwen
+VRM refreshed	VRM vernieuwd
+Inverting	Omvormer actief
+Ext. control	Ext. regeling
+External control	Externe regeling
+Pass-through	Doorvoer
+Bulk	Bulklading
+Absorption	Absorptie
+Float	Druppellading
+Storage	Opslagmodus
+Sustain	Lading behouden
+Low power	Laag vermogen
+Fault	Storing
+Starting	Opstarten
+Unknown	Onbekend
+Equalizing	Egalisatielading

@@ -1,0 +1,153 @@
+SOLAR	SOL
+BATTERY	BATTERI
+GRID	ELNÄT
+CONSUMPTION	FÖRBRUKNING
+TODAY	I DAG
+Charging	Laddas
+Discharging	Laddas ur
+Idle	Viloläge
+Status unavailable	Okänd status
+Just now	Nyss
+{minutes} min ago	{minutes} min sedan
+Time unknown	Okänd tid
+As of	Kl.
+Delayed data	Fördröjda data
+Saved data	Sparade data
+Latest report	Rapport
+1 min refresh	Varje minut
+Total PV power	Total soleffekt
+Unavailable	Ej tillgänglig
+EXPORTING	INMATNING
+IMPORTING	UTTAG
+BALANCED	I BALANS
+Export	Till nätet
+Import	Från nätet
+Essential	Kritisk
+Non-Essential	Ej kritisk
+Ess.	Krit.
+Non-E.	Ej krit.
+Totals	Totalt
+Solar	Solel
+Consumed	Förbrukning
+From grid	Från nätet
+To grid	Till nätet
+Details	Detaljer
+Settings	Inställningar
+Use as sleep screen	Använd som viloskärm
+Keep dashboard awake	Håll skärmen aktiv
+Display name	Visningsnamn
+Solar capacity	Installerad soleffekt
+Grid scale	Nätskala
+AC load scale	Skala för AC-last
+Change installation	Byt anläggning
+Choose	Välj
+Connect VRM	Anslut till VRM
+On	På
+Off	Av
+Unset	Ej angivet
+Automatic	Automatiskt
+Open	Öppna
+Review	Granska
+Connecting...	Ansluter…
+Wi-Fi wakes use extra battery.	Wifi i viloläge drar mer batteri.
+Books use their own static sleep cover.	Böcker visar sitt omslag i viloläge.
+Back	Tillbaka
+Battery	Batteri
+Grid	Elnät
+AC loads	AC-laster
+System	System
+Inverter	Växelriktare
+DC solar	Sol (DC)
+AC solar	Sol (AC)
+Today	I dag
+State of charge	Laddningsnivå
+State	Status
+Power	Effekt
+Voltage	Spänning
+Current	Ström
+Frequency	Frekvens
+Generator	Generator
+DC system	DC-system
+Positive imports, negative exports	Uttag positivt, inmatning negativ
+Dashboard	Översikt
+Summary	Sammanfattning
+Choose installation	Välj anläggning
+Installation	Anläggning
+VRM ID	VRM-ID
+Previous	Föregående
+Next	Nästa
+No installations found	Inga anläggningar hittades
+Try again	Försök igen
+Cancel	Avbryt
+Read-only Victron dashboard	Victron-översikt med enbart läsåtkomst
+Unlock to connect	Lås upp för att ansluta
+Waiting for readings	Väntar på mätvärden
+Enter 0.1 to 9999 kW	Ange 0,1 till 9999 kW
+Check reader storage	Kontrollera lagringsutrymmet
+Solar capacity (kW)	Installerad soleffekt (kW)
+Grid scale (kW)	Nätskala (kW)
+AC load scale (kW)	Skala för AC-last (kW)
+Reader offline	Läsaren är offline
+Request timed out	Tiden gick ut
+Set the reader clock	Ställ in läsarens klocka
+Network unavailable	Nätverk saknas
+Network busy	Nätverket är upptaget
+Cannot save readings	Kunde inte spara
+Connect your installation	Anslut din anläggning
+Invalid VRM response	Ogiltigt svar från VRM
+VRM response too large	För stort svar från VRM
+VRM access denied	VRM nekade åtkomst
+Cannot reach VRM	Kan inte nå VRM
+Token rejected by VRM	VRM avvisade token
+VRM busy	VRM är upptaget
+VRM unavailable	VRM är inte tillgängligt
+Stay signed in	Förbli inloggad
+Setup instructions	Anvisningar för installation
+The app owner sets this up once.	Appägaren ställer in detta en gång.
+This build needs a registered callback.	Denna version kräver en registrerad returadress.
+Have your phone ready.	Ha mobilen redo.
+Stay signed in on this reader	Förbli inloggad på den här läsaren
+Sign out when you leave	Logga ut när appen stängs
+Show QR code	Visa QR-kod
+New code	Ny kod
+Scan with your phone	Skanna med mobilen
+Scan the QR code with your phone	Skanna QR-koden med mobilen
+Check this code on your phone.	Jämför koden med den på mobilen.
+Sign in to Victron and approve access.	Logga in på Victron och godkänn åtkomst.
+Sign in to Victron	Logga in på Victron
+Approve read-only access	Godkänn enbart läsåtkomst
+Minutes left	Minuter kvar
+Creating QR code...	Skapar QR-kod…
+Finishing sign-in...	Slutför inloggning…
+Access declined	Åtkomst nekad
+Pairing setup pending	Parkoppling ej konfigurerad
+Invalid login response	Ogiltigt inloggningssvar
+Sign in again	Logga in igen
+Victron login failed	Inloggning på Victron misslyckades
+Unexpected access permissions	Oväntade behörigheter
+Cannot start login	Kan inte starta inloggning
+QR code expired	QR-koden har gått ut
+Cannot create QR code	Kan inte skapa QR-kod
+Retrying connection	Ansluter igen
+Check access in VRM	Se åtkomst i VRM
+Renewing login	Förnyar inloggning
+Removes your login and saved readings.	Tar bort inloggningen och sparade mätvärden.
+Also requests revocation from Victron.	Ber även Victron att återkalla åtkomsten.
+Sign out	Logga ut
+Sign out on this reader?	Logga ut på den här läsaren?
+Refresh VRM	Uppdatera VRM
+VRM refreshed	VRM uppdaterat
+Inverting	Växelriktardrift
+Ext. control	Ext. styrning
+External control	Extern styrning
+Pass-through	Genomkoppling
+Bulk	Bulkladdning
+Absorption	Absorption
+Float	Underhållsladdning
+Storage	Förvaring
+Sustain	Håll laddning
+Low power	Låg effekt
+Fault	Fel
+Starting	Startar
+Unknown	Okänd
+Equalizing	Utjämningsladdning

@@ -1,12 +1,13 @@
 -- One outstanding POST, only to Victron. Sessions and OAuth headers stay in RAM.
 local E=require("lib.energy")
+local client=require("lib.client")
 local M={}
 local URL="https://mcp.victronenergy.com/mcp"
 local BAD="Invalid VRM response"
 local SESSION_VERSIONS={["2025-11-25"]=true,["2025-06-18"]=true,["2025-03-26"]=true}
 local MODERN="2026-07-28"
 -- XTApp encodes an empty table as []; MCP requires an object for capabilities.
-local CLIENT='{"name":"Victronink","version":"0.3.1"}'
+local CLIENT='{"name":"Victronink","version":"'..client.version..'"}'
 local INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":'..
     '{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":'..CLIENT..'}}'
 local READY='{"jsonrpc":"2.0","method":"notifications/initialized"}'
@@ -108,7 +109,7 @@ local function connection(ctx,link,key)
             timeout=math.min(timeout,left)
         end
         local headers={accept="application/json, text/event-stream",["content-type"]="application/json",
-            ["user-agent"]="Victronink/0.3.1 (+https://github.com/octoleo/victronink)",
+            ["user-agent"]=client.agent,
             authorization="Bearer "..key,["mcp-session-id"]=session.sid,["mcp-protocol-version"]=session.version}
         if session.version==MODERN then
             headers["mcp-method"],headers["mcp-name"]="tools/call",name

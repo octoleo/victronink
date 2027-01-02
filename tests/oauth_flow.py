@@ -34,6 +34,7 @@ class OAuthBase(ReaderHost):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory())) / "reader"
         shutil.copytree(ROOT / "reader", self.directory, ignore=shutil.ignore_patterns(".xtapp"))
         self.configure()
+        self.version = json.loads((self.directory / "manifest.json").read_text())["version"]
         super().setUp()
 
     def configure(self, origin=ORIGIN, client=CLIENT):
@@ -44,9 +45,9 @@ class OAuthBase(ReaderHost):
         self.assertIsNotNone(self.g.job, (url, self.labels))
         req = self.g.job.req
         self.assertEqual((req.url, req.method), (url, "POST"))
+        self.assertTrue(req.headers["user-agent"].startswith(f"Victronink/{self.version} "))
         if url.startswith(ORIGIN):
             self.assertIsNone(req.headers.authorization)
-            self.assertIn("Victronink/", req.headers["user-agent"])
             for private in ("synthetic-access", "synthetic-renew", "code_verifier"):
                 self.assertNotIn(private, req.body)
         return req
@@ -103,6 +104,7 @@ class OAuthBase(ReaderHost):
         body = json.loads(req.body)
         if method == "initialize":
             self.assertEqual(body["method"], method)
+            self.assertEqual(body["params"]["clientInfo"], {"name": "Victronink", "version": self.version})
             self.respond({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-11-25"}},
                          headers={"mcp-session-id": "synthetic-session"})
             notice = self.req(VIC + "/mcp")
@@ -723,10 +725,7 @@ class OAuthTests(OAuthBase):
         self.rpc("initialize")
         self.readings()
 
-    def test_chinese_and_english_labels(self):
-        def keys(locale):
-            return [s.split("\t")[0] for s in (self.directory / "lang" / (locale+".tsv")).read_text().splitlines()]
-        self.assertEqual(keys("zh"), keys("en"))
+    def test_cancel_chinese_qr_login_with_back_button(self):
         self.start(locale="zh",touch=False)
         self.expects("显示二维码")
         self.scan()

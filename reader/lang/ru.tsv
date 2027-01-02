@@ -1,0 +1,153 @@
+SOLAR	СОЛНЦЕ
+BATTERY	АКБ
+GRID	СЕТЬ
+CONSUMPTION	ПОТРЕБЛЕНИЕ
+TODAY	СЕГОДНЯ
+Charging	Заряд
+Discharging	Разряд
+Idle	Ожидание
+Status unavailable	Нет статуса
+Just now	Только что
+{minutes} min ago	{minutes} мин назад
+Time unknown	Время неизвестно
+As of	На
+Delayed data	Задержка данных
+Saved data	Сохранено
+Latest report	Данные
+1 min refresh	Каждую минуту
+Total PV power	Мощность панелей
+Unavailable	Нет данных
+EXPORTING	ОТДАЧА
+IMPORTING	ПРИЁМ
+BALANCED	БАЛАНС
+Export	В сеть
+Import	Из сети
+Essential	Основные
+Non-Essential	Неосновные
+Ess.	Осн.
+Non-E.	Неосн.
+Totals	Итого
+Solar	Выработка
+Consumed	Потреблено
+From grid	Из сети
+To grid	В сеть
+Details	Подробно
+Settings	Настройки
+Use as sleep screen	Экран сна
+Keep dashboard awake	Не переходить в сон
+Display name	Название
+Solar capacity	Номинал панелей
+Grid scale	Шкала сети
+AC load scale	Шкала нагрузки AC
+Change installation	Сменить объект
+Choose	Выбрать
+Connect VRM	Подключить VRM
+On	Вкл.
+Off	Выкл.
+Unset	Не задано
+Automatic	Авто
+Open	Открыть
+Review	Проверить
+Connecting...	Подключение…
+Wi-Fi wakes use extra battery.	Включение Wi-Fi расходует заряд.
+Books use their own static sleep cover.	При чтении экран сна — обложка книги.
+Back	Назад
+Battery	Аккумулятор
+Grid	Сеть
+AC loads	Нагрузка AC
+System	Система
+Inverter	Инвертор
+DC solar	Панели DC
+AC solar	Панели AC
+Today	Сегодня
+State of charge	Уровень заряда
+State	Состояние
+Power	Мощность
+Voltage	Напряжение
+Current	Ток
+Frequency	Частота
+Generator	Генератор
+DC system	Система DC
+Positive imports, negative exports	Плюс — из сети, минус — в сеть
+Dashboard	Панель
+Summary	Сводка
+Choose installation	Выберите объект
+Installation	Объект
+VRM ID	ID VRM
+Previous	Назад
+Next	Далее
+No installations found	Объекты не найдены
+Try again	Повторить
+Cancel	Отмена
+Read-only Victron dashboard	Панель Victron только для чтения
+Unlock to connect	Разблокируйте для подключения
+Waiting for readings	Ожидание данных
+Enter 0.1 to 9999 kW	Введите от 0.1 до 9999 кВт
+Check reader storage	Проверьте память устройства
+Solar capacity (kW)	Номинал панелей (кВт)
+Grid scale (kW)	Шкала сети (кВт)
+AC load scale (kW)	Шкала нагрузки AC (кВт)
+Reader offline	Нет связи
+Request timed out	Время вышло
+Set the reader clock	Настройте часы
+Network unavailable	Нет сети
+Network busy	Сеть занята
+Cannot save readings	Ошибка записи
+Connect your installation	Подключите объект
+Invalid VRM response	Ошибка VRM
+VRM response too large	Ответ VRM велик
+VRM access denied	Нет доступа к VRM
+Cannot reach VRM	Нет связи с VRM
+Token rejected by VRM	Токен отклонён VRM
+VRM busy	VRM занят
+VRM unavailable	VRM недоступен
+Stay signed in	Запомнить вход
+Setup instructions	Как настроить
+The app owner sets this up once.	Настройку один раз выполняет владелец.
+This build needs a registered callback.	Нужно зарегистрировать адрес возврата.
+Have your phone ready.	Приготовьте телефон.
+Stay signed in on this reader	Сохранять вход на этом устройстве
+Sign out when you leave	Выйти при закрытии приложения
+Show QR code	Показать QR-код
+New code	Новый код
+Scan with your phone	Сканируйте телефоном
+Scan the QR code with your phone	Считайте QR-код телефоном
+Check this code on your phone.	Сверьте код с кодом на телефоне.
+Sign in to Victron and approve access.	Войдите в Victron и разрешите доступ.
+Sign in to Victron	Войдите в Victron
+Approve read-only access	Разрешите доступ только для чтения
+Minutes left	Осталось минут
+Creating QR code...	Создание QR-кода…
+Finishing sign-in...	Завершение входа…
+Access declined	Доступ отклонён
+Pairing setup pending	Ожидание настройки сопряжения
+Invalid login response	Ошибка ответа при входе
+Sign in again	Войдите снова
+Victron login failed	Сбой входа в Victron
+Unexpected access permissions	Неожиданные права доступа
+Cannot start login	Не удалось начать вход
+QR code expired	Срок QR-кода истёк
+Cannot create QR code	Не удалось создать QR-код
+Retrying connection	Переподключение
+Check access in VRM	Проверьте доступ в VRM
+Renewing login	Обновление входа
+Removes your login and saved readings.	Данные входа и показания будут удалены.
+Also requests revocation from Victron.	В Victron отправится запрос на отзыв прав.
+Sign out	Выйти
+Sign out on this reader?	Выйти на этом устройстве?
+Refresh VRM	Обновить VRM
+VRM refreshed	Данные VRM обновлены
+Inverting	Инверсия
+Ext. control	Внеш. упр.
+External control	Внешнее упр.
+Pass-through	Байпас
+Bulk	Осн. заряд
+Absorption	Абсорбция
+Float	Подзаряд
+Storage	Хранение
+Sustain	Поддержание
+Low power	Малая мощность
+Fault	Сбой
+Starting	Запуск
+Unknown	Неизвестно
+Equalizing	Выравнивание

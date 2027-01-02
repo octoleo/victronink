@@ -1,5 +1,5 @@
 import { PAIR_SECONDS, equal } from "./session.js";
-import { confirm, expired, page } from "./phone.js";
+import { page } from "./phone.js";
 export { Pairing } from "./session.js";
 
 const ISSUER = "https://mcp.victronenergy.com";
@@ -75,18 +75,18 @@ async function phone(request, env, origin, id) {
   const pair = env.PAIRS.getByName(id);
   if (request.method === "GET") {
     const match = await pair.preview(origin);
-    if (!match) return expired();
+    if (!match) return page(request, "expired");
     // A second scan in this browser must not invalidate the first confirmation form.
     const csrf = browserSecret(request, id) || random();
-    return confirm(match, csrf, cookie(id, csrf));
+    return page(request, "confirm", { match, csrf, cookie: cookie(id, csrf) });
   }
   const form = await body(request, "application/x-www-form-urlencoded");
   const secret = browserSecret(request, id);
   const csrf = form?.get("csrf");
-  if (!secret || !token(csrf) || form.size !== 1 || !equal(secret, csrf)) return expired();
+  if (!secret || !token(csrf) || form.size !== 1 || !equal(secret, csrf)) return page(request, "expired");
   const state = id + "." + random();
   const challenge = await pair.start(origin, await hash(secret), await hash(state));
-  if (!challenge) return expired();
+  if (!challenge) return page(request, "expired");
   const auth = new URL(ISSUER + "/authorize");
   auth.search = new URLSearchParams({
     client_id: env.CLIENT_ID, redirect_uri: env.PAIRING_ORIGIN + CALLBACK, response_type: "code",
@@ -103,14 +103,14 @@ async function callback(request, env, { origin, searchParams: p }) {
   if (p.getAll("state").length !== 1 || !/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(state)
     || p.getAll("iss").length > 1 || (p.has("iss") && p.get("iss") !== ISSUER)
     || p.getAll("scope").length > 1 || (p.has("scope") && p.get("scope") !== "vrm:read")
-    || p.getAll("code").length + p.getAll("error").length !== 1) return expired();
+    || p.getAll("code").length + p.getAll("error").length !== 1) return page(request, "expired");
   const code = p.get("code");
-  if (code !== null ? !/^[!-~]{1,4096}$/.test(code) : !p.get("error")) return expired();
+  if (code !== null ? !/^[!-~]{1,4096}$/.test(code) : !p.get("error")) return page(request, "expired");
   const id = state.split(".")[0];
   const secret = browserSecret(request, id);
-  if (!secret) return expired();
+  if (!secret) return page(request, "expired");
   const ok = await env.PAIRS.getByName(id).finish(origin, await hash(secret), await hash(state), code);
-  if (!ok) return expired();
+  if (!ok) return page(request, "expired");
   // Keep the code off the final screen and out of the visible address bar.
   return redirect(origin + (code ? "/complete" : "/denied"), cookie(id, ""));
 }
@@ -125,9 +125,9 @@ async function route(request, env) {
     && typeof env.PAIRING_ORIGIN === "string" && /^https:\/\/[a-z0-9.-]+$/.test(env.PAIRING_ORIGIN);
   if (method === "GET") {
     if (path === "/health") return json(200, { ready });
-    if (path === "/") return page("Connect your reader", "<p>Open Victronink on your Xteink and scan the QR code to get started.</p>");
-    if (path === "/complete") return page("Check your Xteink", "<p>Return to your reader to finish connecting. You can close this page.</p>");
-    if (path === "/denied") return page("Access wasn’t granted", "<p>To try again, scan a new QR code on your reader.</p>");
+    if (path === "/") return page(request, "landing");
+    if (path === "/complete") return page(request, "complete");
+    if (path === "/denied") return page(request, "denied");
   }
   if (!ready) return json(503, { error: "not_configured" });
   // Cloudflare previews have independent hostnames and storage. Only start a
